@@ -1,8 +1,8 @@
-// Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): menüde ana ekranın yanında; sadece Ramazan yaklaşınca ve Ramazan boyunca.
-// Veri: /api/vakit'in Diyanet günleri (bugünden ~32 gün ileri). Yeni Diyanet isteği yok: Diyanet'in hicri tarihi 9. ay
-// (Ramazan) olan günler alınır ve cihazda saklanır (nzm.imsakiye), geçmiş Ramazan günleri de listede kalır.
-// Her yıl kendiliğinden: Ramazan'ın ilk günü bu 32 günlük pencereye girince sekme görünür, Bayram günü kalkar.
-import { diyanetGunu, gunOlaylari, geriSayim } from './zaman.js';
+// Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): menüde ana ekranın yanında; sadece Ramazan boyunca (ilk günden son güne).
+// Veri: /api/vakit'in Diyanet günleri (bugünden 30 gün ileri): Ramazan girdiği gün ayın bütün günleri ve Bayram günü elde.
+// Yeni Diyanet isteği yok: Diyanet'in hicri tarihi 9. ay (Ramazan) olan günler cihazda saklanır (nzm.imsakiye), geçmiş günler
+// de listede kalır; Şevval'in 1'i Ramazan Bayramı. Her yıl kendiliğinden; Bayram günü sekme kalkar.
+import { diyanetGunu, gunOlaylari, geriSayim, gunEkle } from './zaman.js';
 
 const DEPO = 'nzm.imsakiye';
 const RAMAZAN = 9;
@@ -22,14 +22,32 @@ export function ramazanGunleri(gunler) {
   return out.sort((a, b) => a.ymd.localeCompare(b.ymd));
 }
 
+/** Ramazan Bayramı: Diyanet günlerinde Şevval'in 1'i (yoksa null) */
+export function bayramGunu(gunler) {
+  for (const x of gunler) {
+    if (!x || !x.date) continue;
+    const h = diyanetGunu(x).hicri;
+    if (h.ay === RAMAZAN + 1 && +h.gun === 1) return ymdYap(x.date);
+  }
+  return null;
+}
+
 /** Saklı listeyle birleştirir (aynı hicri yıl); yeni yılın Ramazan'ı gelince eskisi atılır. Yeni veri eskisinin yerine geçer. */
-export function imsakiyeBirlestir(eski, yeni) {
-  const temiz = eski && Array.isArray(eski.gunler) ? eski : { yil: '', gunler: [] };
-  if (!yeni.length) return temiz;
+export function imsakiyeBirlestir(eski, yeni, bayram = null) {
+  const temiz = eski && Array.isArray(eski.gunler) ? eski : { yil: '', gunler: [], bayram: null };
+  if (!yeni.length) return bayram && temiz.gunler.length && !temiz.bayram ? { ...temiz, bayram } : temiz;
   const yil = yeni[yeni.length - 1].yil;
-  const harita = new Map((temiz.yil === yil ? temiz.gunler : []).map((g) => [g.ymd, g]));
+  const ayniYil = temiz.yil === yil;
+  const harita = new Map((ayniYil ? temiz.gunler : []).map((g) => [g.ymd, g]));
   for (const g of yeni) harita.set(g.ymd, g);
-  return { yil, gunler: [...harita.values()].sort((a, b) => a.ymd.localeCompare(b.ymd)) };
+  return { yil, gunler: [...harita.values()].sort((a, b) => a.ymd.localeCompare(b.ymd)), bayram: bayram || (ayniYil ? temiz.bayram || null : null) };
+}
+
+/** Bayram günü: Diyanet'in Şevval 1'i; o gün henüz yoksa Ramazan'ın 30. gününden sonraki gün (Ramazan en çok 30 gün). */
+export function bayramTarihi(v) {
+  if (v.bayram) return v.bayram;
+  const son = v.gunler[v.gunler.length - 1];
+  return son && son.gun === 30 ? gunEkle(son.ymd, 1) : null;
 }
 
 export function imsakiyeOku() {
@@ -40,8 +58,8 @@ export function imsakiyeOku() {
 }
 export function imsakiyeYaz(v) { try { localStorage.setItem(DEPO, JSON.stringify(v)); } catch { /* dolu veya kapalı */ } }
 
-/** Sekme görünsün mü: bugün veya ileride bir Ramazan günü var (Bayram günü kalkar). */
-export const imsakiyeAktif = (v, bugun) => v.gunler.some((g) => g.ymd >= bugun);
+/** Sekme görünsün mü: bugün Ramazan (ilk günden son güne; kullanıcı isteği 12-12-2026: Ramazan girince). Bayram günü kalkar. */
+export const imsakiyeAktif = (v, bugun) => v.gunler.some((g) => g.ymd === bugun);
 
 const gunFarki = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
 
@@ -71,15 +89,15 @@ let _imza = '';
 /**
  * Sayfayı çizer (veri, dil veya gün değişince; her saniye sadece sayaç: imsakiyeSayac).
  * @param {HTMLElement} kap  #imsakiye-icerik
- * @param {object} o  { v, bugun, pencereSonu (eldeki son Diyanet günü), L, locale }
+ * @param {object} o  { v, bugun, L, locale }
  */
-export function imsakiyeCiz(kap, { v, bugun, pencereSonu, L, locale }) {
-  const imza = JSON.stringify([v.yil, v.gunler.length, v.gunler.length && v.gunler[v.gunler.length - 1].ymd, bugun, pencereSonu, locale]);
+export function imsakiyeCiz(kap, { v, bugun, L, locale }) {
+  const imza = JSON.stringify([v.yil, v.gunler.length, v.gunler.length && v.gunler[v.gunler.length - 1].ymd, bayramTarihi(v), bugun, locale]);
   if (imza === _imza && kap.children.length) return;
   _imza = imza;
   if (!v.gunler.length) { kap.replaceChildren(h('p', { class: 'im-bos', metin: L.imsakiyeYok })); return; }
   const tarih = (ymd, secenek) => new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...secenek }).format(new Date(`${ymd}T12:00:00Z`)).replace('.', '');
-  const ilk = v.gunler[0], son = v.gunler[v.gunler.length - 1];
+  const ilk = v.gunler[0];
   const yil = new Date(`${ilk.ymd}T12:00:00Z`).getUTCFullYear();
   const satirlar = v.gunler.map((g) => {
     const o = Object.fromEntries(gunOlaylari(diyanetGunu(g.ham), g.ymd).map((e) => [e.key, e.saat]));
@@ -87,6 +105,12 @@ export function imsakiyeCiz(kap, { v, bugun, pencereSonu, L, locale }) {
       h('th', { scope: 'row' }, h('b', { metin: String(g.gun) }), h('span', { metin: `${tarih(g.ymd, { day: 'numeric', month: 'short' })} ${tarih(g.ymd, { weekday: 'short' })}` })),
       ...SUTUNLAR.map((k) => h('td', { class: k === 'Imsak' || k === 'Maghrib' ? 'vurgulu' : '', metin: o[k] || '–' })));
   });
+  // Ramazan Bayramı (Diyanet'in Şevval 1'i): tablonun en altında
+  const bayram = bayramTarihi(v);
+  if (bayram) {
+    satirlar.push(h('tr', { class: 'bayram' }, h('td', { colspan: String(SUTUNLAR.length + 1),
+      metin: L.bayramGunu(new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(`${bayram}T12:00:00Z`))) })));
+  }
   kap.replaceChildren(
     h('p', { class: 'im-alt', metin: `${v.yil} · ${yil} · Amsterdam` }),
     h('div', { class: 'im-kart', id: 'im-kart', role: 'status' }),
@@ -94,8 +118,6 @@ export function imsakiyeCiz(kap, { v, bugun, pencereSonu, L, locale }) {
       h('table', { class: 'im-tablo' },
         h('thead', {}, h('tr', {}, h('th', { scope: 'col', metin: L.imsakiyeGun }), ...L.imsakiyeSutun.map((s) => h('th', { scope: 'col', metin: s })))),
         h('tbody', {}, ...satirlar))),
-    // pencerenin sonuna kadar Ramazan sürüyorsa: sonraki günler yaklaştıkça eklenir
-    son.ymd >= pencereSonu ? h('p', { class: 'im-not', metin: L.imsakiyeEksik }) : null,
     h('p', { class: 'im-not', metin: L.source }),
   );
 }
@@ -116,11 +138,14 @@ export function imsakiyeSayac(kap, { v, simdi, bugun, L, locale }) {
   } else if (d) {
     ust = L.ramazanGunu(d.gun);
   }
-  const imza = `${ust}|${alt}|${sayi}`;
+  const bayram = bayramTarihi(v);
+  const bayramYazi = bayram ? L.bayramGunu(new Intl.DateTimeFormat(locale, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${bayram}T12:00:00Z`))) : '';
+  const imza = `${ust}|${alt}|${sayi}|${bayramYazi}`;
   if (kart.dataset.imza === imza) return;
   kart.dataset.imza = imza;
   // Ramazan'dan önce alt satır tarih (büyük harf değil); Ramazan'da "İftara kalan" + sayaç
   kart.replaceChildren(...[h('span', { class: 'im-ust', metin: ust }),
     alt ? h('span', { class: sayi ? 'im-etiket' : 'im-tarih', metin: alt }) : null,
-    sayi ? h('span', { class: 'im-sayac', metin: sayi }) : null].filter(Boolean));
+    sayi ? h('span', { class: 'im-sayac', metin: sayi }) : null,
+    bayramYazi ? h('span', { class: 'im-bayram', metin: bayramYazi }) : null].filter(Boolean));
 }

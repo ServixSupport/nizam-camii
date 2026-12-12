@@ -41,7 +41,7 @@ const DURUMLAR = [
   // Tema 1: arka plan ve vurgu rengi seçilir (kullanıcı isteği, 12-12-2026)
   { ad: '43-ana-tema1-mavi-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'cini', ek: { 'nzm.t1vurgu': 'mavi' } },
   { ad: '44-ayarlar-tema1-altin-nl', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'nl', hash: '#ayarlar', stil: 'cini', ek: { 'nzm.t1vurgu': 'altin' } },
-  // Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): test verisinde 26.10'dan itibaren Ramazan
+  // Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): test verisinde 24.10–22.11 Ramazan, 23.11 Bayram
   { ad: '45-imsakiye-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'cini', hash: '#imsakiye', ramazan: true },
   { ad: '46-imsakiye-tema3-nl', zaman: `${GUN}T04:00:00.500+01:00`, dil: 'nl', stil: 'zumrut', hash: '#imsakiye', ramazan: true },
   // Tema 2 (güneş yayı, 'gok') = mobilAc'in varsayılanı ('klasik' → 'gok'): 01–04. Tema 3 (koyu, 'zumrut'; 12-12-2026'dan beri Tema 3, sistem renkleri):
@@ -51,7 +51,7 @@ const DURUMLAR = [
   // iPhone: Apple yükleme düğmesine izin vermez; Ayarlar'da adım adım "Ana Ekrana Ekle" (06-11-2026)
   { ad: '22-ayarlar-iphone-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', hash: '#ayarlar', ios: true },
 ];
-const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((x, i) => (i >= 3 && i < 33 ? { ...x, hijri: `${i - 2}.9.1448` } : i >= 33 ? { ...x, hijri: `${i - 32}.10.1448` } : x)) };
+const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((x, i) => (i >= 1 && i <= 30 ? { ...x, hijri: `${i}.9.1448` } : i === 31 ? { ...x, hijri: '1.10.1448' } : x)) };
 const BILDIRIM_ACIK = JSON.stringify({ aan: true, once: 15, giris: true, vakitler: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'], endpoint: '', esitleme: 0 });
 
 function icerikHazirla(d) {

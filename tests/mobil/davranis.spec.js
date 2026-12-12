@@ -780,14 +780,19 @@ test.describe('kısa telefon', () => {
 
 // ---------------- Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): menüde ana ekranın yanında, sadece Ramazan yaklaşınca ----------------
 test.describe('imsakiye', () => {
-  // test verisi: 26.10.2026'dan itibaren 30 gün Ramazan 1448, sonra Şevval
-  const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((d, i) => (i >= 3 && i < 33 ? { ...d, hijri: `${i - 2}.9.1448` } : i >= 33 ? { ...d, hijri: `${i - 32}.10.1448` } : d)) };
+  // test verisi: 24.10–22.11.2026 Ramazan 1448 (30 gün), 23.11 Şevval'in 1'i (Ramazan Bayramı)
+  const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((d, i) => (i >= 1 && i <= 30 ? { ...d, hijri: `${i}.9.1448` } : i === 31 ? { ...d, hijri: '1.10.1448' } : d)) };
   const sekme = (page) => page.locator('.menu-oge[data-sekme="imsakiye"]');
 
-  test('Ramazan yokken sekme görünmez; Ramazan verisi gelince ana ekranın yanında', async ({ page }) => {
+  test('Ramazan yokken ve Ramazan’dan önce sekme görünmez (Ramazan girince açılır; 12-12-2026)', async ({ page }) => {
     await mobilAc(page, { zaman: an('16:00:00.500'), depo: { 'nzm.dil': 'tr' } });
     await expect(sekme(page)).toBeHidden();
     await expect(page.locator('.menu-oge:visible')).toHaveCount(4);
+    const yakinda = { ...VAKIT, days: VAKIT.days.map((d, i) => (i >= 8 ? { ...d, hijri: `${i - 7}.9.1448` } : d)) };   // 31.10'da başlar
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    const p2 = await page.context().newPage();
+    await mobilAc(p2, { zaman: an('16:00:00.500'), vakit: yakinda, depo: { 'nzm.dil': 'tr' } });
+    await expect(p2.locator('.menu-oge[data-sekme="imsakiye"]')).toBeHidden();
   });
 
   test('Ramazan’da: iftara kalan süre, bütün günlerin vakitleri, bugün vurgulu; saniye saniye; günler cihazda kalır', async ({ page }) => {
@@ -796,7 +801,7 @@ test.describe('imsakiye', () => {
     await sekme(page).click();
     await expect(page).toHaveURL(/#imsakiye$/);
     await expect(page.locator('#s-imsakiye h1')).toHaveText('Ramazan İmsakiyesi');
-    await expect(page.locator('.im-ust')).toHaveText('Ramazan’ın 3. günü');
+    await expect(page.locator('.im-ust')).toHaveText('Ramazan’ın 5. günü');
     await expect(page.locator('.im-etiket')).toHaveText('İftara kalan');
     await expect(page.locator('.im-sayac')).toHaveText('1:26:59');
     await page.clock.runFor(1000);
@@ -804,9 +809,13 @@ test.describe('imsakiye', () => {
     await expect(page.locator('.im-tablo thead th')).toHaveText(['Gün', 'İmsak', 'Güneş', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
     const bugun = page.locator('.im-tablo tr.bugun');
     await expect(bugun).toHaveCount(1);
-    await expect(bugun.locator('th b')).toHaveText('3');
+    await expect(bugun.locator('th b')).toHaveText('5');
     await expect(bugun.locator('td')).toHaveText(['05:34', '07:21', '12:29', '14:54', '17:27', '19:02']);
-    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nzm.imsakiye')).gunler.length)).toBeGreaterThan(25);
+    // 30 günün tamamı ve Bayram (Diyanet'in Şevval 1'i): tablonun altında ve üstteki kartta
+    await expect(page.locator('.im-tablo tbody tr:not(.bayram)')).toHaveCount(30);
+    await expect(page.locator('.im-tablo tr.bayram')).toHaveText('Ramazan Bayramı: 23 Kasım 2026 Pazartesi');
+    await expect(page.locator('.im-bayram')).toHaveText('Ramazan Bayramı: 23 Kasım Pazartesi');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nzm.imsakiye')))).toMatchObject({ yil: '1448', bayram: '2026-11-23' });
     // menü 360 px'te de sığar (5 sekme)
     await page.setViewportSize({ width: 360, height: 640 });
     const kesik = await page.locator('.menu-oge:visible span').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
@@ -818,7 +827,8 @@ test.describe('imsakiye', () => {
     await mobilAc(page, { zaman: an('16:00:00.500'), vakit: bitti, depo: { 'nzm.dil': 'nl' } });
     await expect(sekme(page)).toBeHidden();
     await page.goto('/mobil/#imsakiye');                                        // doğrudan açılırsa yine liste
-    await expect(page.locator('.im-tablo tbody tr')).toHaveCount(4);
+    await expect(page.locator('.im-tablo tbody tr:not(.bayram)')).toHaveCount(4);
+    await expect(page.locator('.im-tablo tr.bayram')).toHaveText('Suikerfeest: dinsdag 27 oktober 2026');
   });
 });
 

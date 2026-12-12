@@ -1033,6 +1033,7 @@ html.kaydirma-yok, html.kaydirma-yok body { overflow: hidden; overscroll-behavio
 .im-ust { font-size: 15px; font-weight: 700; color: var(--ink); }
 .im-etiket { margin-top: 6px; font-size: 13px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--soft); }
 .im-tarih { font-size: 14px; color: var(--soft); }
+.im-bayram { margin-top: 8px; font-size: 13.5px; font-weight: 600; color: var(--soft); }
 .im-sayac { font-family: 'Oswald', 'Arial Narrow', sans-serif; font-weight: 600; font-size: 40px; line-height: 1.1; color: var(--vurgu); font-variant-numeric: tabular-nums; }
 .im-tablo-kap { border-radius: 18px; background: var(--card); border: 1px solid var(--line); overflow: hidden; }
 .im-tablo { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
@@ -1047,6 +1048,7 @@ html.kaydirma-yok, html.kaydirma-yok body { overflow: hidden; overscroll-behavio
 .im-tablo td.vurgulu { font-weight: 600; color: var(--vurgu); }
 .im-tablo tr.bugun > * { background: var(--nextRow); }
 .im-tablo tr.bugun th b { color: var(--vurgu); }
+.im-tablo tr.bayram td { padding: 12px 8px; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; font-size: 14.5px; font-weight: 700; color: var(--vurgu); }
 .im-bos, .im-not { margin: 0; font-size: 13.5px; line-height: 1.45; color: var(--soft); }
 @media (max-width: 380px) {
   .im-tablo td { font-size: 14px; }

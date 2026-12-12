@@ -15,7 +15,7 @@ import { yerelAyarlar } from './yerel-ayar.js';
 import { gokFazi, gokYayCiz, zumrutCiz } from './tema-ciz.js';
 import { temaOnizleme } from './tema-onizleme.js';
 import { VURGULAR, tema1Oku, tema1Uygula, vurguSec, fotoSakla, fotoSil } from './tema1.js';
-import { ramazanGunleri, imsakiyeBirlestir, imsakiyeOku, imsakiyeYaz, imsakiyeAktif, imsakiyeCiz, imsakiyeSayac } from './imsakiye.js';
+import { ramazanGunleri, bayramGunu, imsakiyeBirlestir, imsakiyeOku, imsakiyeYaz, imsakiyeAktif, imsakiyeCiz, imsakiyeSayac } from './imsakiye.js';
 
 // TV'nin anahtarları (vakitler, nizam-tema, nizam-sayac) kullanılmaz; hepsi "nzm." ile başlar.
 const DEPO = { dil: 'nzm.dil', tema: 'nzm.tema', stil: 'nzm.stil', vakit: 'nzm.vakit', aladhan: 'nzm.aladhan', icerik: 'nzm.icerik', kerahat: 'nzm.kerahat' };
@@ -60,7 +60,8 @@ function diyanetYukle(days) {
   const tam = (x) => { try { return gunOlaylari(diyanetGunu(x), '2026-01-15').length === VAKITLER.length; } catch { return false; } };
   durum.diyanet = new Map(days.filter((x) => x && x.date && tam(x)).map((x) => [x.date, x]));
   // Ramazan imsakiyesi (12-12-2026): Diyanet günlerindeki Ramazan günleri cihazda birikir
-  durum.imsakiye = imsakiyeBirlestir(imsakiyeOku(), ramazanGunleri([...durum.diyanet.values()]));
+  const gunler = [...durum.diyanet.values()];
+  durum.imsakiye = imsakiyeBirlestir(imsakiyeOku(), ramazanGunleri(gunler), bayramGunu(gunler));
   if (durum.imsakiye.gunler.length) imsakiyeYaz(durum.imsakiye);
 }
 function gunVerisi(ymd) {
@@ -192,17 +193,14 @@ const ekran = ekranlar({
   adres: (yol) => (yerelMi ? SUNUCU : location.origin) + yol,
 });
 
-// imsakiye sekmesi: menüde sadece Ramazan yaklaşınca ve Ramazan boyunca; sayfa her dakika, sayaç her saniye
+// imsakiye sekmesi: menüde sadece Ramazan boyunca (12-12-2026); sayfa her dakika, sayaç her saniye
 function imsakiyeGuncelle(saniye = false) {
   const bugun = amsGun(Date.now());
   $('.menu-oge[data-sekme="imsakiye"]').hidden = !imsakiyeAktif(durum.imsakiye, bugun);
   if (aktifSekme().sekme !== 'imsakiye') return;
   const kap = $('#imsakiye-icerik');
   const o = { v: durum.imsakiye, bugun, simdi: Date.now(), L: L(), locale: L().locale };
-  if (!saniye) {
-    const tarihler = [...durum.diyanet.keys()].map((k) => { const [g, a, y] = k.split('.'); return `${y}-${a}-${g}`; }).sort();
-    imsakiyeCiz(kap, { ...o, pencereSonu: tarihler[tarihler.length - 1] || bugun });
-  }
+  if (!saniye) imsakiyeCiz(kap, o);
   imsakiyeSayac(kap, o);
 }
 
