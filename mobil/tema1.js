@@ -1,10 +1,10 @@
 // Tema 1 (cini): arka plan ve vurgu rengi seçilebilir (kullanıcı isteği, 12-12-2026).
-// Arka plan: caminin fotoğrafı (varsayılan), hazır renkli zeminler veya telefondan seçilen fotoğraf (küçültülüp cihazda saklanır,
-// sunucuya gitmez). Vurgu: sıradaki vakit, saat kapsülü, tarih, menü. Değerler CSS değişkeni olarak <html>'e yazılır (app.css).
+// Arka plan: caminin fotoğrafı (standart) veya telefondan seçilen fotoğraf (küçültülüp cihazda saklanır, sunucuya gitmez;
+// 12-12-2026: hazır renkli zeminler kullanıcı isteğiyle kalktı). Vurgu: sıradaki vakit, saat kapsülü, tarih, menü. Değerler CSS değişkeni olarak <html>'e yazılır (app.css).
 const DEPO = { zemin: 'nzm.t1zemin', foto: 'nzm.t1foto', vurgu: 'nzm.t1vurgu' };
 
-/** Arka planlar (sırayla); 'kendi' telefondan seçilen fotoğraf. Hazır olanlar app.css'te --t1z-<ad>. */
-export const ZEMINLER = ['foto', 'lacivert', 'desen', 'bordo', 'antrasit', 'kendi'];
+/** 'foto' caminin fotoğrafı (standart), 'kendi' telefondan seçilen fotoğraf */
+export const ZEMINLER = ['foto', 'kendi'];
 
 /** Vurgu renkleri: ana renk, koyu (yazı, çizgi), daha koyu (geçiş sonu), açık (fotoğraf üstünde yazı). */
 export const VURGULAR = {
@@ -31,9 +31,8 @@ export function tema1Oku() {
 /** CSS değişkenleri <html>'e (sadece Tema 1 kullanır; diğer temalarda etkisiz). */
 export function tema1Uygula(kok, a) {
   const st = kok.style;
-  if (a.zemin === 'foto') st.removeProperty('--t1Zemin');
-  else if (a.zemin === 'kendi' && a.foto) st.setProperty('--t1Zemin', `url("${a.foto}") center / cover no-repeat`);
-  else st.setProperty('--t1Zemin', `var(--t1z-${a.zemin})`);
+  if (a.zemin === 'kendi' && a.foto) st.setProperty('--t1Zemin', `url("${a.foto}") center / cover no-repeat`);
+  else st.removeProperty('--t1Zemin');
   const [ana, koyu, koyu2, acik] = VURGULAR[a.vurgu] || VURGULAR.kirmizi;
   if (a.vurgu === 'kirmizi') {
     for (const k of ['--t1a', '--t1aKoyu', '--t1aKoyu2', '--t1aAcik']) st.removeProperty(k);
@@ -43,6 +42,8 @@ export function tema1Uygula(kok, a) {
 }
 
 export const zeminSec = (z) => yaz(DEPO.zemin, z);
+/** Standart resme dön: seçilen fotoğraf da silinir (yer kaplamasın) */
+export const fotoSil = () => { yaz(DEPO.foto, null); yaz(DEPO.zemin, null); };
 export const vurguSec = (v) => yaz(DEPO.vurgu, v);
 
 /**

@@ -2,6 +2,7 @@
 // Her ekranda yatay kaydırma olmamalı.
 import { test, expect } from '@playwright/test';
 import { mobilAc, yatayTasma } from '../yardimci/mobil.js';
+import { VAKIT } from '../yardimci/tv.js';
 import { tasarimIcerik } from '../fixtures/tasarim-icerik.js';
 import { bildirimKur } from '../yardimci/bildirim-tarayici.js';
 
@@ -38,8 +39,11 @@ const DURUMLAR = [
   // vakitten önce bildirimleri de ayrı sayfada (kullanıcı isteği, 12-12-2026)
   { ad: '36-hatirlatma-nl', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'nl', hash: '#hatirlatma', bildirim: true },
   // Tema 1: arka plan ve vurgu rengi seçilir (kullanıcı isteği, 12-12-2026)
-  { ad: '43-ana-tema1-lacivert-mavi-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'cini', ek: { 'nzm.t1zemin': 'lacivert', 'nzm.t1vurgu': 'mavi' } },
-  { ad: '44-ayarlar-tema1-desen-altin-nl', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'nl', hash: '#ayarlar', stil: 'cini', ek: { 'nzm.t1zemin': 'desen', 'nzm.t1vurgu': 'altin' } },
+  { ad: '43-ana-tema1-mavi-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'cini', ek: { 'nzm.t1vurgu': 'mavi' } },
+  { ad: '44-ayarlar-tema1-altin-nl', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'nl', hash: '#ayarlar', stil: 'cini', ek: { 'nzm.t1vurgu': 'altin' } },
+  // Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): test verisinde 26.10'dan itibaren Ramazan
+  { ad: '45-imsakiye-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'cini', hash: '#imsakiye', ramazan: true },
+  { ad: '46-imsakiye-tema3-nl', zaman: `${GUN}T04:00:00.500+01:00`, dil: 'nl', stil: 'zumrut', hash: '#imsakiye', ramazan: true },
   // Tema 2 (güneş yayı, 'gok') = mobilAc'in varsayılanı ('klasik' → 'gok'): 01–04. Tema 3 (koyu, 'zumrut'; 12-12-2026'dan beri Tema 3, sistem renkleri):
   { ad: '40-ana-tema4-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', stil: 'zumrut' },
   { ad: '42-ana-gunes-kerahat-tr', zaman: `${GUN}T07:40:00.500+01:00`, dil: 'tr', stil: 'cini' },   // güneş doğduktan sonra 45 dk kerahat (20-11-2026)
@@ -47,6 +51,7 @@ const DURUMLAR = [
   // iPhone: Apple yükleme düğmesine izin vermez; Ayarlar'da adım adım "Ana Ekrana Ekle" (06-11-2026)
   { ad: '22-ayarlar-iphone-tr', zaman: `${GUN}T16:00:00.500+01:00`, dil: 'tr', hash: '#ayarlar', ios: true },
 ];
+const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((x, i) => (i >= 3 && i < 33 ? { ...x, hijri: `${i - 2}.9.1448` } : i >= 33 ? { ...x, hijri: `${i - 32}.10.1448` } : x)) };
 const BILDIRIM_ACIK = JSON.stringify({ aan: true, once: 15, giris: true, vakitler: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'], endpoint: '', esitleme: 0 });
 
 function icerikHazirla(d) {
@@ -60,7 +65,7 @@ for (const d of DURUMLAR) {
     if (d.bildirim) await bildirimKur(page, { zaman: d.zaman, onceden: true });
     if (d.ios) await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'userAgent', { get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1' }));
     const depo = { 'nzm.dil': d.dil, ...(d.stil ? { 'nzm.stil': d.stil } : {}), ...(d.tema ? { 'nzm.tema': d.tema } : {}), ...(d.bildirim ? { 'nzm.bildirim': BILDIRIM_ACIK } : {}), ...(d.ek || {}) };
-    await mobilAc(page, { zaman: d.zaman, adres: '/mobil/' + (d.hash || ''), depo, icerik: d.icerik ? icerikHazirla(d) : undefined });
+    await mobilAc(page, { zaman: d.zaman, adres: '/mobil/' + (d.hash || ''), depo, icerik: d.icerik ? icerikHazirla(d) : undefined, ...(d.ramazan ? { vakit: RAMAZAN } : {}) });
     if (d.bildirim) await expect(page.locator('.v-zil[aria-pressed="true"]')).toHaveCount(5);
     await page.clock.runFor(50);
     await page.evaluate(() => Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))));

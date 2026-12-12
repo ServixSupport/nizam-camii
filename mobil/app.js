@@ -14,11 +14,12 @@ import { yerelPlan, PLAN_GUN } from './yerel-plan.js';
 import { yerelAyarlar } from './yerel-ayar.js';
 import { gokFazi, gokYayCiz, zumrutCiz } from './tema-ciz.js';
 import { temaOnizleme } from './tema-onizleme.js';
-import { ZEMINLER, VURGULAR, tema1Oku, tema1Uygula, zeminSec, vurguSec, fotoSakla } from './tema1.js';
+import { VURGULAR, tema1Oku, tema1Uygula, vurguSec, fotoSakla, fotoSil } from './tema1.js';
+import { ramazanGunleri, imsakiyeBirlestir, imsakiyeOku, imsakiyeYaz, imsakiyeAktif, imsakiyeCiz, imsakiyeSayac } from './imsakiye.js';
 
 // TV'nin anahtarları (vakitler, nizam-tema, nizam-sayac) kullanılmaz; hepsi "nzm." ile başlar.
 const DEPO = { dil: 'nzm.dil', tema: 'nzm.tema', stil: 'nzm.stil', vakit: 'nzm.vakit', aladhan: 'nzm.aladhan', icerik: 'nzm.icerik', kerahat: 'nzm.kerahat' };
-const SEKMELER = ['ana', 'faaliyetler', 'programlar', 'ayarlar', 'bildirimler', 'hatirlatma', 'sessiz', 'gizlilik'];
+const SEKMELER = ['ana', 'imsakiye', 'faaliyetler', 'programlar', 'ayarlar', 'bildirimler', 'hatirlatma', 'sessiz', 'gizlilik'];
 const BOS_ICERIK = { guncelleme: null, faaliyetler: [], programlar: [] };
 const ICERIK_ARALIK = 2 * 60 * 1000;      // içerik en fazla 2 dakikada bir istenir (CDN de 2 dk tutar)
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -41,6 +42,7 @@ const durum = {
   // kerahat süresi (dk; Ayarlar → Vakitler, 23-11-2026): güneş doğduktan sonra ve Akşam'dan önce
   kerahat: (() => { const n = Number(oku(DEPO.kerahat)); return KERAHAT_SECENEK.includes(n) ? n : KERAHAT_DK; })(),
   diyanet: new Map(),      // 'GG.AA.YYYY' → gün
+  imsakiye: imsakiyeOku(), // Ramazan günleri (imsakiye.js)
   aladhan: new Map(),      // 'YYYY-MM-DD' → gün
   veriVar: false,
   hata: false,
@@ -57,6 +59,9 @@ function diyanetYukle(days) {
   // 7 vaktin hepsi okunamayan gün "yok" sayılır: o gün Aladhan yedeği kullanılır (24-11-2026)
   const tam = (x) => { try { return gunOlaylari(diyanetGunu(x), '2026-01-15').length === VAKITLER.length; } catch { return false; } };
   durum.diyanet = new Map(days.filter((x) => x && x.date && tam(x)).map((x) => [x.date, x]));
+  // Ramazan imsakiyesi (12-12-2026): Diyanet günlerindeki Ramazan günleri cihazda birikir
+  durum.imsakiye = imsakiyeBirlestir(imsakiyeOku(), ramazanGunleri([...durum.diyanet.values()]));
+  if (durum.imsakiye.gunler.length) imsakiyeYaz(durum.imsakiye);
 }
 function gunVerisi(ymd) {
   const x = durum.diyanet.get(diyanetAnahtari(ymd));
@@ -187,8 +192,23 @@ const ekran = ekranlar({
   adres: (yol) => (yerelMi ? SUNUCU : location.origin) + yol,
 });
 
+// imsakiye sekmesi: menüde sadece Ramazan yaklaşınca ve Ramazan boyunca; sayfa her dakika, sayaç her saniye
+function imsakiyeGuncelle(saniye = false) {
+  const bugun = amsGun(Date.now());
+  $('.menu-oge[data-sekme="imsakiye"]').hidden = !imsakiyeAktif(durum.imsakiye, bugun);
+  if (aktifSekme().sekme !== 'imsakiye') return;
+  const kap = $('#imsakiye-icerik');
+  const o = { v: durum.imsakiye, bugun, simdi: Date.now(), L: L(), locale: L().locale };
+  if (!saniye) {
+    const tarihler = [...durum.diyanet.keys()].map((k) => { const [g, a, y] = k.split('.'); return `${y}-${a}-${g}`; }).sort();
+    imsakiyeCiz(kap, { ...o, pencereSonu: tarihler[tarihler.length - 1] || bugun });
+  }
+  imsakiyeSayac(kap, o);
+}
+
 function ekranlariCiz(ilk = false) {
   const { sekme, id } = aktifSekme();
+  imsakiyeGuncelle();
   if (tabletMi.matches) ekran.kartlariCiz();
   if (sekme === 'faaliyetler') ekran.faaliyetleriCiz(ilk);
   if (sekme === 'faaliyet') ekran.detayCiz(id);
@@ -284,19 +304,10 @@ function tema1Ciz() {
   const goster = durum.stil === 'cini';
   $('#t1-zemin-satir').hidden = !goster;
   $('#t1-vurgu-satir').hidden = !goster;
-  const kap = $('#t1-zeminler'), renk = $('#t1-renkler');
-  if (!kap.children.length) {
-    kap.append(...ZEMINLER.map((z) => {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 't1-zemin'; b.dataset.zemin = z;
-      b.innerHTML = `<span class="t1-ornek t1z-${z}" aria-hidden="true"></span><span class="t1-zemin-ad"></span>`;
-      b.addEventListener('click', () => {
-        // kendi fotoğrafı: yoksa veya zaten seçiliyse telefonun resimleri açılır (değiştirmek için)
-        if (z === 'kendi' && (!t1.foto || t1.zemin === 'kendi')) { $('#t1-foto').click(); return; }
-        zeminSec(z); t1Degisti();
-      });
-      return b;
-    }));
+  const renk = $('#t1-renkler');
+  if (!renk.children.length) {
+    $('#t1-foto-sec').addEventListener('click', () => $('#t1-foto').click());
+    $('#t1-foto-kaldir').addEventListener('click', () => { fotoSil(); $('#t1-mesaj').hidden = true; t1Degisti(); });
     $('#t1-foto').addEventListener('change', async (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -315,16 +326,9 @@ function tema1Ciz() {
       return b;
     }));
   }
-  for (const b of kap.children) {
-    const z = b.dataset.zemin, secili = t1.zemin === z;
-    b.setAttribute('aria-pressed', String(secili));
-    b.querySelector('.t1-zemin-ad').textContent = z === 'kendi' && !t1.foto ? t.t1FotoSec : t.t1ZeminAd[z];
-    const ornek = b.querySelector('.t1-ornek');
-    if (z === 'kendi') {
-      ornek.style.backgroundImage = t1.foto ? `url("${t1.foto}")` : '';
-      ornek.classList.toggle('bos', !t1.foto);
-    }
-  }
+  const kendi = t1.zemin === 'kendi' && t1.foto;
+  $('#t1-onizleme').style.backgroundImage = kendi ? `url("${t1.foto}")` : '';
+  $('#t1-foto-kaldir').hidden = !kendi;
   for (const b of renk.children) {
     const secili = t1.vurgu === b.dataset.renk;
     b.setAttribute('aria-pressed', String(secili));
@@ -356,10 +360,13 @@ function dilSec(k) {
   planGonderSonra();                                          // sayaç ve sessiz notu yeni dilde
 }
 // telefonun üst çubuğu sayfanın zemin rengini alsın (tema değişince)
+// "rgb(31, 78, 140)" → "#1f4e8c" (Android'in renk okuyucusu sadece #RRGGBB anlar; Tema 2'nin gökyüzü renkleri rgb gelir)
+const hexRenk = (c) => { const m = String(c).match(/rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/); return m ? '#' + m.slice(1, 4).map((x) => Math.round(+x).toString(16).padStart(2, '0')).join('') : String(c).trim(); };
 function durumCubugu() {
   const stil = getComputedStyle(document.documentElement);
-  const zemin = stil.getPropertyValue('--ground').trim();
-  const ust = stil.getPropertyValue('--ustZemin').trim() || zemin;
+  // Tema 2: alt çubuk menünün (gökyüzünün koyu alt rengi), üst çubuk gökyüzünün üst rengi (kullanıcı isteği, 12-12-2026)
+  const zemin = hexRenk(stil.getPropertyValue(document.documentElement.dataset.stil === 'gok' ? '--gokAlt' : '--ground'));
+  const ust = hexRenk(stil.getPropertyValue('--ustZemin')) || zemin;
   if (ust) $('meta[name="theme-color"]').setAttribute('content', ust);
   // mağaza uygulaması: üst ve alt sistem çubuğu temaya göre (açık temada koyu simgeler, koyu temada açık)
   if (yerelMi) cami.cubuklar({ koyu: ['gok', 'zumrut'].includes(document.documentElement.dataset.stil), zemin }).catch(() => {});
@@ -411,15 +418,21 @@ if (geriTusu) {
     else if (sekme !== 'ana') location.hash = '#ana';
   }, { capture: true });
 }
+// Ayarlar'ın alt sayfasından dönünce Ayarlar kaldığı yerden devam eder (kullanıcı isteği, 12-12-2026); diğer geçişlerde en üst
+let _oncekiSekme = null;
+const _kaydirma = {};
 function sekmeGoster() {
   const { sekme, menu } = aktifSekme();
+  if (_oncekiSekme) _kaydirma[_oncekiSekme] = window.scrollY;
+  const geriDonus = sekme === 'ayarlar' && ALT_SAYFALAR.includes(_oncekiSekme);
+  _oncekiSekme = sekme;
   _gunKayma = 0;                                             // Tema 3: ana ekrana dönünce bugün
   for (const s of $$('main > .sekme')) s.hidden = s.dataset.sekme !== sekme;
   for (const a of $$('.menu-oge')) {
     if (a.dataset.sekme === menu) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
   ekranlariCiz(true);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, geriDonus ? _kaydirma.ayarlar || 0 : 0);
 }
 
 // ---------------- kemer (SVG) ----------------
@@ -662,7 +675,11 @@ function temaCiz(simdi, d, t) {
   const o = durum.olay;
   if (stil === 'gok') {
     const faz = gokFazi(simdi, o.bugun);
-    if (document.documentElement.dataset.gok !== faz) { document.documentElement.dataset.gok = faz; durumCubugu(); }
+    if (document.documentElement.dataset.gok !== faz) {
+      document.documentElement.dataset.gok = faz;
+      durumCubugu();
+      setTimeout(durumCubugu, 3200);                             // gökyüzü 3 sn'de geçer: çubuklar son rengi alsın
+    }
     $('.gok-saat').textContent = d.siradaki ? t.saatte(d.siradaki.saat) : '';
     const imza = `${durum.dil}${durum.gun}${Math.floor(simdi / 60000)}`;          // güneş yavaş yürür: dakikada bir
     if (imza !== _yayImza) {
@@ -701,6 +718,7 @@ function tik() {
     ciz();
     const dk = Math.floor(Date.now() / 60000);
     if (dk !== _dakika) { if (_dakika >= 0) ekranlariCiz(); _dakika = dk; }
+    if (aktifSekme().sekme === 'imsakiye') imsakiyeGuncelle(true);
     if (onceki && durum.gun !== onceki) yenile();           // gün değişti
   } catch (e) {
     console.error(e);                                        // bir çizim hatası saati durdurmasın

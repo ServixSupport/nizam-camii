@@ -16,7 +16,7 @@ test.describe('ana ekran', () => {
     await expect(page.locator('.vakitler .v-ad')).toHaveText(['Imsak', 'Fadjr', 'Zonsopgang', 'Dhoehr', 'Asr', 'Maghrib', 'Isha']);
     await expect(page.locator('.miladi')).toHaveText('WOENSDAG · 28 OKTOBER 2026');
     await expect(page.locator('.hicri')).toHaveText('17 Jumada al-Awwal 1448');
-    await expect(page.locator('.menu-oge span')).toHaveText(['Home', 'Activiteiten', 'Programma’s', 'Instellingen']);
+    await expect(page.locator('.menu-oge:visible span')).toHaveText(['Home', 'Activiteiten', 'Programma’s', 'Instellingen']);
   });
 
   test('geri sayım, şimdiki ve sıradaki vakit', async ({ page }) => {
@@ -155,7 +155,7 @@ test.describe('ayarlar', () => {
     await expect(page.getByRole('combobox', { name: 'Dil' })).toHaveValue('tr');
     expect(await page.evaluate(() => localStorage.getItem('nzm.dil'))).toBe('tr');
     await page.locator('#dil-secim').selectOption('en');
-    await expect(page.locator('.menu-oge span')).toHaveText(['Home', 'Activities', 'Programs', 'Settings']);
+    await expect(page.locator('.menu-oge:visible span')).toHaveText(['Home', 'Activities', 'Programs', 'Settings']);
 
     await page.locator('#dil-secim').selectOption('tr');
     await page.goto('/mobil/#ana');
@@ -208,7 +208,7 @@ test.describe('sekmeler', () => {
 
   test('dokunma hedefleri en az 44×44 px', async ({ page }) => {
     await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar' });
-    for (const el of await page.locator('.menu-oge, #s-ayarlar button:visible').all()) {
+    for (const el of await page.locator('.menu-oge:visible, #s-ayarlar button:visible').all()) {
       const k = await el.boundingBox();
       expect(k.width, await el.textContent()).toBeGreaterThanOrEqual(44);
       expect(k.height, await el.textContent()).toBeGreaterThanOrEqual(44);
@@ -776,4 +776,93 @@ test.describe('kısa telefon', () => {
       });
     }
   }
+});
+
+// ---------------- Ramazan imsakiyesi (kullanıcı isteği, 12-12-2026): menüde ana ekranın yanında, sadece Ramazan yaklaşınca ----------------
+test.describe('imsakiye', () => {
+  // test verisi: 26.10.2026'dan itibaren 30 gün Ramazan 1448, sonra Şevval
+  const RAMAZAN = { ...VAKIT, days: VAKIT.days.map((d, i) => (i >= 3 && i < 33 ? { ...d, hijri: `${i - 2}.9.1448` } : i >= 33 ? { ...d, hijri: `${i - 32}.10.1448` } : d)) };
+  const sekme = (page) => page.locator('.menu-oge[data-sekme="imsakiye"]');
+
+  test('Ramazan yokken sekme görünmez; Ramazan verisi gelince ana ekranın yanında', async ({ page }) => {
+    await mobilAc(page, { zaman: an('16:00:00.500'), depo: { 'nzm.dil': 'tr' } });
+    await expect(sekme(page)).toBeHidden();
+    await expect(page.locator('.menu-oge:visible')).toHaveCount(4);
+  });
+
+  test('Ramazan’da: iftara kalan süre, bütün günlerin vakitleri, bugün vurgulu; saniye saniye; günler cihazda kalır', async ({ page }) => {
+    await mobilAc(page, { zaman: an('16:00:00.500'), vakit: RAMAZAN, depo: { 'nzm.dil': 'tr' } });
+    await expect(page.locator('.menu-oge:visible span')).toHaveText(['Ana ekran', 'İmsakiye', 'Faaliyetler', 'Programlar', 'Ayarlar']);
+    await sekme(page).click();
+    await expect(page).toHaveURL(/#imsakiye$/);
+    await expect(page.locator('#s-imsakiye h1')).toHaveText('Ramazan İmsakiyesi');
+    await expect(page.locator('.im-ust')).toHaveText('Ramazan’ın 3. günü');
+    await expect(page.locator('.im-etiket')).toHaveText('İftara kalan');
+    await expect(page.locator('.im-sayac')).toHaveText('1:26:59');
+    await page.clock.runFor(1000);
+    await expect(page.locator('.im-sayac')).toHaveText('1:26:58');
+    await expect(page.locator('.im-tablo thead th')).toHaveText(['Gün', 'İmsak', 'Güneş', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']);
+    const bugun = page.locator('.im-tablo tr.bugun');
+    await expect(bugun).toHaveCount(1);
+    await expect(bugun.locator('th b')).toHaveText('3');
+    await expect(bugun.locator('td')).toHaveText(['05:34', '07:21', '12:29', '14:54', '17:27', '19:02']);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('nzm.imsakiye')).gunler.length)).toBeGreaterThan(25);
+    // menü 360 px'te de sığar (5 sekme)
+    await page.setViewportSize({ width: 360, height: 640 });
+    const kesik = await page.locator('.menu-oge:visible span').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+    expect(kesik).toEqual([]);
+  });
+
+  test('Ramazan bitince (Bayram günü) sekme kalkar; eski günler o yılın listesinde kalır', async ({ page }) => {
+    const bitti = { ...VAKIT, days: VAKIT.days.map((d, i) => (i < 4 ? { ...d, hijri: `${27 + i}.9.1448` } : { ...d, hijri: `${i - 3}.10.1448` })) };   // 23–26.10 Ramazan
+    await mobilAc(page, { zaman: an('16:00:00.500'), vakit: bitti, depo: { 'nzm.dil': 'nl' } });
+    await expect(sekme(page)).toBeHidden();
+    await page.goto('/mobil/#imsakiye');                                        // doğrudan açılırsa yine liste
+    await expect(page.locator('.im-tablo tbody tr')).toHaveCount(4);
+  });
+});
+
+// Ayarlar'ın alt sayfasından dönünce Ayarlar kaldığı yerden devam eder (kullanıcı isteği, 12-12-2026)
+test('Ayarlar: alt sayfadan geri dönünce aynı yerde; başka sekmeden gelince en üstte', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.dil': 'nl', 'nzm.stil': null } });
+  await page.evaluate(() => window.scrollTo(0, 250));
+  const y = await page.evaluate(() => window.scrollY);
+  expect(y).toBeGreaterThan(100);
+  await page.evaluate(() => { location.hash = '#gizlilik'; });
+  await expect(page.locator('#s-gizlilik')).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.locator('#s-gizlilik .geri').click();
+  await expect(page.locator('#s-ayarlar')).toBeVisible();
+  expect(await page.evaluate(() => window.scrollY)).toBe(y);
+  await page.locator('.menu-oge[data-sekme="ana"]').click();
+  await page.locator('.menu-oge[data-sekme="ayarlar"]').click();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+// Tema 1: hazır zeminler yok; "Fotoğraf seç" ile telefondan fotoğraf, "Standart resim" ile caminin fotoğrafına dönülür (12-12-2026)
+test('Tema 1: kendi fotoğrafını seç, standart resme dön', async ({ page }) => {
+  await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.dil': 'tr', 'nzm.stil': null } });
+  await expect(page.locator('#t1-zemin-satir')).toBeVisible();
+  await expect(page.locator('#t1-foto-kaldir')).toBeHidden();
+  const png = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 1600; c.height = 1200;
+    const x = c.getContext('2d'); x.fillStyle = '#2E8B4A'; x.fillRect(0, 0, 1600, 1200);
+    return Array.from(new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/png'))).arrayBuffer()));
+  });
+  await page.locator('#t1-foto').setInputFiles({ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(png) });
+  await expect(page.locator('#t1-foto-kaldir')).toBeVisible();
+  await expect(page.locator('#t1-foto-kaldir')).toHaveText('Standart resim');
+  expect(await page.evaluate(() => localStorage.getItem('nzm.t1foto').startsWith('data:image/jpeg'))).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t1Zemin'))).toContain('data:image/jpeg');
+  await page.reload();
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t1Zemin'))).toContain('data:image/jpeg');
+  await page.locator('#t1-foto-kaldir').click();
+  await expect(page.locator('#t1-foto-kaldir')).toBeHidden();
+  expect(await page.evaluate(() => localStorage.getItem('nzm.t1foto'))).toBe(null);
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--t1Zemin').trim())).toBe('');
+  // diğer temalarda bu satırlar yok
+  await page.evaluate(() => localStorage.setItem('nzm.stil', 'zumrut'));
+  await page.reload();
+  await expect(page.locator('#t1-zemin-satir')).toBeHidden();
 });

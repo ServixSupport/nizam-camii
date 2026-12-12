@@ -70,7 +70,7 @@ test.describe('service worker', () => {
     await page.clock.runFor(1000);
     await expect(page.locator('.vakitler li[data-key="Maghrib"] .v-saat')).toHaveText('17:27');
     await expect(page.locator('.sayac')).toHaveText(/^\d:\d\d:\d\d$/);
-    await expect(page.locator('.menu-oge')).toHaveCount(4);
+    await expect(page.locator('.menu-oge:visible')).toHaveCount(4);
     await context.setOffline(false);
   });
 
