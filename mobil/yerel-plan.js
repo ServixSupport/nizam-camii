@@ -40,11 +40,13 @@ export const sessizSuresi = (sessiz, k) => (sessiz.dakikalar && sessiz.dakikalar
  * @param {{aan: boolean, dakikalar?: object, dakika?: number, vakitler: string[], mod: 'sessiz'|'titresim'}} o.sessiz
  *        dakikalar: { Fajr: 30, Dhuhr: 15, … } her namaz ayrı; eski kayıtlarda tek "dakika".
  * @param {boolean} o.sayac   durum çubuğunda geri sayım
+ * @param {boolean} [o.titresim]  vakit bildirimlerinde titreşim (Android; varsayılan açık, 12-12-2026)
+ * @param {'beyaz'|'siyah'|'saydam'} [o.panelRenk]  bildirim çubuğunun rengi (Android; varsayılan şeffaf = sistemin rengi)
  * @param {'tr'|'nl'|'en'} o.dil
  * @param {object} o.t        METIN[dil]
  * @param {number} o.simdi
  */
-export function yerelPlan({ gunler, bildirim, sessiz, sayac, dil, t, simdi }) {
+export function yerelPlan({ gunler, bildirim, sessiz, sayac, titresim = true, panelRenk = 'saydam', dil, t, simdi }) {
   const vakitler = [];
   const bildirimler = [];
   const pencereler = [];
@@ -93,6 +95,8 @@ export function yerelPlan({ gunler, bildirim, sessiz, sayac, dil, t, simdi }) {
     surum: 1,
     dil,
     sayac: !!sayac,
+    titresim: titresim !== false,
+    panelRenk: ['beyaz', 'siyah'].includes(panelRenk) ? panelRenk : 'saydam',
     sayacAlt: t.sayacAlt,
     // Android bildirim panelindeki vakit tablosu (görsel: kullanıcının örneği, 07-11-2026)
     gunler: gunler.map((g) => ({

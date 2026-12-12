@@ -35,7 +35,7 @@ export const METIN = {
     prTitle: 'Programlar', prSub: 'Her hafta düzenli dersler ve sohbetler',
     prEmpty: 'Henüz program eklenmedi.',
     // Ayarlar
-    title: 'Ayarlar', lang: 'DİL', look: 'TEMA VE GÖRÜNÜM', theme: 'Açık / koyu', stil: 'Tasarım', stilGok: 'Tema 2', stilListe: 'Tema 3', stilCini: 'Tema 1', stilZumrut: 'Tema 4', saatte: (s) => `saat ${s}`, t4Simdi: 'Şimdi', t4Sonraki: 'Sıradaki', gunGez: 'Tarih', gunOnceki: 'Önceki gün', gunSonraki: 'Sonraki gün',
+    title: 'Ayarlar', lang: 'DİL', look: 'DİL VE GÖRÜNÜM', dilAd: 'Dil', digerAyar: 'DİĞER AYARLAR', t1Zemin: 'Arka plan', t1Vurgu: 'Vurgu rengi', t1FotoHata: 'Fotoğraf kaydedilemedi. Daha küçük bir fotoğraf deneyin.', t1ZeminAd: { foto: 'Cami', lacivert: 'Lacivert', desen: 'Yeşil desen', bordo: 'Bordo', antrasit: 'Antrasit', kendi: 'Fotoğrafın' }, t1FotoSec: 'Fotoğraf seç', t1VurguAd: { kirmizi: 'Kırmızı', turuncu: 'Turuncu', altin: 'Altın', yesil: 'Yeşil', turkuaz: 'Turkuaz', mavi: 'Mavi', mor: 'Mor' }, theme: 'Açık / koyu', stil: 'Tasarım', stilGok: 'Tema 2', stilCini: 'Tema 1', stilZumrut: 'Tema 3', saatte: (s) => `saat ${s}`, t4Simdi: 'Şimdi', t4Sonraki: 'Sıradaki', gunGez: 'Tarih', gunOnceki: 'Önceki gün', gunSonraki: 'Sonraki gün',
     // Tema 2: sıradaki vakit kartı ve kerahat (süre hocaya danışılacak: zaman.js KERAHAT_DK)
     kalanSure: 'kalan süre', vaktinCikmasina: 'Vaktin çıkmasına', namazina: (ad) => `${ad} namazına`, kerahatOnce: (s) => `Kerahat vaktine ${s} kaldı`, kerahatIcinde: 'Kerahat vakti',
     kerahatAyar: 'Kerahat vakti',
@@ -62,7 +62,7 @@ export const METIN = {
     evEmpty: 'Nog geen komende activiteiten.',
     prTitle: 'Programma’s', prSub: 'Wekelijkse lessen en bijeenkomsten',
     prEmpty: 'Nog geen programma’s.',
-    title: 'Instellingen', lang: 'TAAL', look: 'THEMA EN WEERGAVE', theme: 'Licht / donker', stil: 'Ontwerp', stilGok: 'Thema 2', stilListe: 'Thema 3', stilCini: 'Thema 1', stilZumrut: 'Thema 4', saatte: (s) => `om ${s}`, t4Simdi: 'Nu', t4Sonraki: 'Volgende', gunGez: 'Datum', gunOnceki: 'Vorige dag', gunSonraki: 'Volgende dag',
+    title: 'Instellingen', lang: 'TAAL', look: 'TAAL EN WEERGAVE', dilAd: 'Taal', digerAyar: 'OVERIGE INSTELLINGEN', t1Zemin: 'Achtergrond', t1Vurgu: 'Accentkleur', t1FotoHata: 'De foto kon niet worden opgeslagen. Probeer een kleinere foto.', t1ZeminAd: { foto: 'Moskee', lacivert: 'Donkerblauw', desen: 'Groen patroon', bordo: 'Bordeaux', antrasit: 'Antraciet', kendi: 'Jouw foto' }, t1FotoSec: 'Foto kiezen', t1VurguAd: { kirmizi: 'Rood', turuncu: 'Oranje', altin: 'Goud', yesil: 'Groen', turkuaz: 'Turkoois', mavi: 'Blauw', mor: 'Paars' }, theme: 'Licht / donker', stil: 'Ontwerp', stilGok: 'Thema 2', stilCini: 'Thema 1', stilZumrut: 'Thema 3', saatte: (s) => `om ${s}`, t4Simdi: 'Nu', t4Sonraki: 'Volgende', gunGez: 'Datum', gunOnceki: 'Vorige dag', gunSonraki: 'Volgende dag',
     kalanSure: 'resterend', vaktinCikmasina: 'Gebedstijd eindigt over', namazina: (ad) => `${ad} begint over`, kerahatOnce: (s) => `Nog ${s} tot de afgeraden gebedstijd`, kerahatIcinde: 'Afgeraden gebedstijd',
     kerahatAyar: 'Afgeraden gebedstijd',
     auto: 'Automatisch', light: 'Licht', dark: 'Donker', autoHint: 'Licht vanaf zonsopgang, donker vanaf maghrib.',
@@ -88,7 +88,7 @@ export const METIN = {
     evEmpty: 'No upcoming activities yet.',
     prTitle: 'Programs', prSub: 'Weekly lessons and gatherings',
     prEmpty: 'No programs yet.',
-    title: 'Settings', lang: 'LANGUAGE', look: 'THEME & APPEARANCE', theme: 'Light / dark', stil: 'Design', stilGok: 'Theme 2', stilListe: 'Theme 3', stilCini: 'Theme 1', stilZumrut: 'Theme 4', saatte: (s) => `at ${s}`, t4Simdi: 'Now', t4Sonraki: 'Next', gunGez: 'Date', gunOnceki: 'Previous day', gunSonraki: 'Next day',
+    title: 'Settings', lang: 'LANGUAGE', look: 'LANGUAGE & APPEARANCE', dilAd: 'Language', digerAyar: 'OTHER SETTINGS', t1Zemin: 'Background', t1Vurgu: 'Accent color', t1FotoHata: 'The photo could not be saved. Try a smaller photo.', t1ZeminAd: { foto: 'Mosque', lacivert: 'Navy', desen: 'Green pattern', bordo: 'Burgundy', antrasit: 'Charcoal', kendi: 'Your photo' }, t1FotoSec: 'Choose photo', t1VurguAd: { kirmizi: 'Red', turuncu: 'Orange', altin: 'Gold', yesil: 'Green', turkuaz: 'Turquoise', mavi: 'Blue', mor: 'Purple' }, theme: 'Light / dark', stil: 'Design', stilGok: 'Theme 2', stilCini: 'Theme 1', stilZumrut: 'Theme 3', saatte: (s) => `at ${s}`, t4Simdi: 'Now', t4Sonraki: 'Next', gunGez: 'Date', gunOnceki: 'Previous day', gunSonraki: 'Next day',
     kalanSure: 'remaining', vaktinCikmasina: 'Prayer time ends in', namazina: (ad) => `${ad} begins in`, kerahatOnce: (s) => `${s} until makruh time`, kerahatIcinde: 'Makruh time',
     kerahatAyar: 'Makruh time',
     auto: 'Automatic', light: 'Light', dark: 'Dark', autoHint: 'Light from sunrise, dark from maghrib.',
@@ -184,7 +184,7 @@ for (const d of Object.keys(PWA)) Object.assign(METIN[d], PWA[d]);
 // ---------------- Faz D: bildirimler (tasarım: ontwerp/Mobil-Ayarlar.dc.html) ----------------
 const BILDIRIM = {
   tr: {
-    notif: 'BİLDİRİMLER VE SES', notifMaster: 'Namaz vakti bildirimleri', notifBefore: 'Vakitten önce hatırlat',
+    notif: 'BİLDİRİMLER VE SES', notifMaster: 'Namaz vakti bildirimleri', notifOnceSayfa: 'Vakitten önce bildirimleri', titresimAd: 'Bildirim gelince titreşim', panelRenkAd: 'Renk', panelRenk: { beyaz: 'Beyaz', siyah: 'Siyah', saydam: 'Şeffaf' }, notifBefore: 'Vakitten önce hatırlat',
     notifOff: 'Kapalı', notifMin: 'dk', notifAtTime: 'Vakit girince bildir', notifWhich: 'Hangi vakitler',
     notifIos: 'iPhone’da bildirimler yalnızca uygulama ana ekrandayken çalışır. Safari’de Paylaş’a dokunup “Ana Ekrana Ekle”yi seçin, sonra uygulamayı ana ekrandan açın.',
     notifUnsupported: 'Bu tarayıcı bildirimleri desteklemiyor.',
@@ -203,7 +203,7 @@ const BILDIRIM = {
     notifSesNotIos: 'Her namaz için ayrı ses seçebilirsiniz; ▶ ile seçmeden önce dinleyin. Ezan sadece beş vakit namazda ve en fazla 30 saniye okunur (iPhone sınırı). iPhone sessiz moddaysa ezan duyulmaz.',
   },
   nl: {
-    notif: 'MELDINGEN EN GELUID', notifMaster: 'Meldingen voor gebedstijden', notifBefore: 'Herinner me vooraf',
+    notif: 'MELDINGEN EN GELUID', notifMaster: 'Meldingen voor gebedstijden', notifOnceSayfa: 'Herinneringen vóór gebedstijd', titresimAd: 'Trillen bij meldingen', panelRenkAd: 'Kleur', panelRenk: { beyaz: 'Wit', siyah: 'Zwart', saydam: 'Transparant' }, notifBefore: 'Herinner me vooraf',
     notifOff: 'Uit', notifMin: 'min', notifAtTime: 'Melding bij begin gebedstijd', notifWhich: 'Voor welke gebeden',
     notifIos: 'Op de iPhone werken meldingen alleen als de app op het beginscherm staat. Tik in Safari op Deel, kies “Zet op beginscherm” en open de app daarna vanaf je beginscherm.',
     notifUnsupported: 'Deze browser ondersteunt geen meldingen.',
@@ -222,7 +222,7 @@ const BILDIRIM = {
     notifSesNotIos: 'Je kiest per gebed een eigen geluid; met ▶ luister je eerst. De adhan klinkt alleen bij de vijf gebeden, maximaal 30 seconden (grens van de iPhone). Staat je iPhone op stil, dan hoor je de adhan niet.',
   },
   en: {
-    notif: 'NOTIFICATIONS & SOUND', notifMaster: 'Prayer time notifications', notifBefore: 'Remind me before',
+    notif: 'NOTIFICATIONS & SOUND', notifMaster: 'Prayer time notifications', notifOnceSayfa: 'Reminders before prayer time', titresimAd: 'Vibrate for notifications', panelRenkAd: 'Color', panelRenk: { beyaz: 'White', siyah: 'Black', saydam: 'Transparent' }, notifBefore: 'Remind me before',
     notifOff: 'Off', notifMin: 'min', notifAtTime: 'Notify when the prayer time begins', notifWhich: 'Which prayers',
     notifIos: 'On iPhone, notifications only work when the app is on your home screen. In Safari, tap Share, choose “Add to Home Screen”, then open the app from your home screen.',
     notifUnsupported: 'This browser does not support notifications.',
@@ -247,7 +247,7 @@ for (const d of Object.keys(BILDIRIM)) Object.assign(METIN[d], BILDIRIM[d]);
 const YEREL = {
   tr: {
     sayacAlt: 'Sıradaki vakit', kanalVakit: 'Namaz vakitleri', kanalSayac: 'Vakitler paneli', kanalTablo: 'Vakit tablosu', kanalSessiz: 'Sessize alma',
-    sayacAna: 'Vakitler ve geri sayım',
+    sayacAna: 'Bildirim çubuğu ve geri sayım',
     sayacNot: 'Bildirim panelinde bugünün vakitleri ve sıradaki vakte kalan süre durur. Üstteki cami simgesi sadece vakte 30 dakika kala görünür ve içinde kalan dakika yazar; vakit girince kalkar.',
     kalanKisa: (k) => ({ Imsak: "İmsak'a", Fajr: "Sabah'a", Sunrise: "Güneş'e", Dhuhr: "Öğle'ye", Asr: "İkindi'ye", Maghrib: "Akşam'a", Isha: "Yatsı'ya" })[k],
     sessizAna: 'Namaz vaktinde telefonu sessize al', sessizSure: 'Ne kadar süre',
@@ -266,7 +266,7 @@ const YEREL = {
   },
   nl: {
     sayacAlt: 'Volgende gebedstijd', kanalVakit: 'Gebedstijden', kanalSayac: 'Gebedstijden-widget', kanalTablo: 'Gebedstijden-tabel', kanalSessiz: 'Op stil zetten',
-    sayacAna: 'Gebedstijden en aftellen',
+    sayacAna: 'Meldingsbalk en aftellen',
     sayacNot: 'In je meldingenscherm staan de gebedstijden van vandaag en de tijd tot het volgende gebed. Het moskee-icoon bovenin verschijnt alleen in de 30 minuten voor een gebed, met het aantal minuten erin; als de gebedstijd begint, verdwijnt het.',
     kalanKisa: (k) => `${METIN.nl.names[k]} over`,
     kisaAd: { Sunrise: 'Zon' },                               // bildirim panelindeki tabloda (kullanıcı isteği, 07-11-2026)
@@ -286,7 +286,7 @@ const YEREL = {
   },
   en: {
     sayacAlt: 'Next prayer time', kanalVakit: 'Prayer times', kanalSayac: 'Prayer times widget', kanalTablo: 'Prayer times table', kanalSessiz: 'Silencing',
-    sayacAna: 'Prayer times and countdown',
+    sayacAna: 'Notification bar and countdown',
     sayacNot: 'Your notification shade shows today’s prayer times and the time until the next prayer. The mosque icon at the top only appears in the 30 minutes before a prayer, with the minutes left inside; it disappears when the prayer time begins.',
     kalanKisa: (k) => `${METIN.en.names[k]} in`,
     sessizAna: 'Silence phone at prayer time', sessizSure: 'How long',

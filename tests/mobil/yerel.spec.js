@@ -67,7 +67,7 @@ test('Android ilk açılış: geri sayım açık, bildirim izni bir kez sorulur,
   expect(p.vakitler.length).toBeGreaterThan(25 * 7);                          // ~30 gün ileri
   expect(p).toMatchObject({ dil: 'nl', sayacAlt: 'Volgende gebedstijd', bildirimler: [], sessiz: [] });
   await expect(page.locator('#sayac-ayar')).toBeVisible();
-  await expect(page.getByRole('switch', { name: 'Gebedstijden en aftellen' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('switch', { name: 'Meldingsbalk en aftellen' })).toHaveAttribute('aria-checked', 'true');
   expect(await cagrilar(page, 'bildirimIzniIste')).toHaveLength(1);
   await page.reload();
   await expect(page.locator('#sayac-ayar')).toBeVisible();
@@ -75,16 +75,40 @@ test('Android ilk açılış: geri sayım açık, bildirim izni bir kez sorulur,
   expect(await cagrilar(page, 'bildirimIzniIste')).toHaveLength(0);           // yeniden sorulmaz
 
   // kapatınca plan sayaçsız gider
-  await page.getByRole('switch', { name: 'Gebedstijden en aftellen' }).click();
+  await page.getByRole('switch', { name: 'Meldingsbalk en aftellen' }).click();
   await page.clock.runFor(1000);
   expect((await sonPlan(page)).sayac).toBe(false);
   expect(await page.evaluate(() => localStorage.getItem('nzm.sayac'))).toBe('kapali');
 });
 
+test('titreşim ve bildirim çubuğunun rengi (Android; kullanıcı isteği 12-12-2026): plana gider, saklanır', async ({ page }) => {
+  await telefon(page, { izin: { bildirim: 'granted' } });
+  await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
+  const tit = page.getByRole('switch', { name: 'Trillen bij meldingen' });
+  await expect(tit).toHaveAttribute('aria-checked', 'true');                     // varsayılan titreşimli
+  expect(await sonPlan(page)).toMatchObject({ titresim: true, panelRenk: 'saydam' });
+  await tit.click();
+  await page.clock.runFor(1000);
+  expect((await sonPlan(page, (x) => x.titresim === false)).titresim).toBe(false);
+  expect(await page.evaluate(() => localStorage.getItem('nzm.titresim'))).toBe('kapali');
+  // renk: sadece çubuk açıkken; Wit / Zwart / Transparant
+  const renk = page.locator('#panel-renk');
+  await expect(renk.locator('button')).toHaveText(['Wit', 'Zwart', 'Transparant']);
+  await expect(renk.getByRole('button', { name: 'Transparant' })).toHaveAttribute('aria-pressed', 'true');
+  await renk.getByRole('button', { name: 'Zwart' }).click();
+  await page.clock.runFor(1000);
+  expect((await sonPlan(page, (x) => x.panelRenk === 'siyah')).panelRenk).toBe('siyah');
+  await page.reload();
+  await expect(page.getByRole('switch', { name: 'Trillen bij meldingen' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#panel-renk').getByRole('button', { name: 'Zwart' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('switch', { name: 'Meldingsbalk en aftellen' }).click();
+  await expect(page.locator('#panel-renk-satir')).toBeHidden();
+});
+
 test('izin verilmezse geri sayım kapalı görünür ve mesaj çıkar', async ({ page }) => {
   await telefon(page, { izinCevabi: 'denied' });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
-  const anahtar = page.getByRole('switch', { name: 'Gebedstijden en aftellen' });
+  const anahtar = page.getByRole('switch', { name: 'Meldingsbalk en aftellen' });
   await expect(anahtar).toHaveAttribute('aria-checked', 'false');
   await anahtar.click();
   await expect(page.locator('#sayac-mesaj')).toHaveText('Meldingen zijn niet toegestaan. Je kunt ze aanzetten in de instellingen van je telefoon.');
@@ -95,8 +119,13 @@ test('bildirimler telefonda kurulur (sunucu ve Web Push yok)', async ({ page }) 
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
   await expect(page.locator('#bildirim-ayar')).toBeVisible();
   await page.locator('#b-git').click();                                           // ayrı sayfa (19-11-2026)
-  await page.getByRole('switch', { name: 'Meldingen voor gebedstijden' }).click();
-  await expect(page.getByRole('switch', { name: 'Meldingen voor gebedstijden' })).toHaveAttribute('aria-checked', 'true');
+  // genel aç/kapa yok (12-12-2026): ilk vakit açılınca bildirimler açılır
+  const giris = (ad) => page.locator('#b-giris-liste').getByRole('switch', { name: `Melding bij begin gebedstijd: ${ad}` });
+  await giris('Maghrib').click();
+  await expect(giris('Maghrib')).toHaveAttribute('aria-checked', 'true');
+  await giris('Isha').click();
+  await page.evaluate(() => { location.hash = '#hatirlatma'; });
+  for (const ad of ['Maghrib', 'Isha']) await page.locator('#b-once-liste').getByRole('switch', { name: `Herinner me vooraf: ${ad}` }).click();
   await page.clock.runFor(1000);
   const p = await sonPlan(page, (x) => x.bildirimler.length > 0);
   expect(p.bildirimler.filter((b) => b.etiket === '2026-10-28-Maghrib')).toEqual([
@@ -115,7 +144,7 @@ test('bildirimler telefonda kurulur (sunucu ve Web Push yok)', async ({ page }) 
 
   // dil değişince bildirimler yeni dilde
   await page.evaluate(() => { location.hash = '#ayarlar'; });
-  await page.getByRole('button', { name: 'Türkçe' }).click();
+  await page.locator('#dil-secim').selectOption('tr');
   await page.clock.runFor(1000);
   const tr = await sonPlan(page, (x) => x.dil === 'tr');
   expect(tr.bildirimler.find((b) => b.etiket === '2026-10-28-Maghrib').baslik).toBe('Akşam namazına 30 dakika');
@@ -167,7 +196,7 @@ test('vakit girince ses (Android): her namaz kendi satırında (19-11-2026); "Ge
   await expect(satir('Maghrib').locator('.b-vsatir-alt')).toHaveText('Ezan 5');
   await expect(satir('Fajr').locator('.b-vsatir-alt')).toHaveText('Ezan 6');
   await page.evaluate(() => { location.hash = '#ayarlar'; });
-  await page.getByRole('button', { name: 'Türkçe' }).click();
+  await page.locator('#dil-secim').selectOption('tr');
   await page.locator('#b-git').click();
   await expect(page.locator('#b-giris-liste .b-vsatir-ad').first()).toHaveText('İmsak');
   await expect(aksam).toHaveText('Sesi değiştir');
@@ -296,7 +325,7 @@ test('Android geri tuşu (19-11-2026): faaliyet detayından listeye, sekmelerden
 test('izin telefondan geri alındıysa bildirimler kapalı görünür', async ({ page }) => {
   await telefon(page, { izin: { bildirim: 'denied' } });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler', depo: { 'nzm.bildirim': JSON.stringify({ aan: true, once: 15, giris: true, vakitler: ['Maghrib'] }) } });
-  await expect(page.getByRole('switch', { name: 'Meldingen voor gebedstijden' })).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('#b-giris-liste').getByRole('switch', { name: 'Melding bij begin gebedstijd: Maghrib' })).toHaveAttribute('aria-checked', 'false');
   await page.evaluate(() => { location.hash = '#ayarlar'; });
   await expect(page.locator('#b-git-alt')).toHaveText('Uit');
 });
@@ -410,6 +439,7 @@ test('iPhone: sessize alma ve durum çubuğu yok (Apple izin vermez), widget aç
   await expect(page.locator('#widget-ayar')).toContainText('Widgets');
   await expect(page.locator('#sessiz-ayar')).toBeHidden();
   await expect(page.locator('#sayac-ayar')).toBeHidden();
+  await expect(page.locator('#titresim-ayar')).toBeHidden();
   await expect(page.locator('#tam-alarm')).toBeHidden();
   const p = await sonPlan(page);
   expect(p.sayac).toBe(false);
@@ -449,7 +479,7 @@ test('iPhone (24-11-2026): "Takvime ekle" ve "Paylaş" telefonun kendi pencerele
 
 test('tarayıcıda (web uygulaması) yeni bölümler hiç görünmez ve telefon eklentisi çağrılmaz', async ({ page }) => {
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
-  for (const id of ['#sayac-ayar', '#sessiz-ayar', '#widget-ayar', '#tam-alarm', '#gizlilik-link']) await expect(page.locator(id)).toBeHidden();
+  for (const id of ['#sayac-ayar', '#sessiz-ayar', '#titresim-ayar', '#widget-ayar', '#tam-alarm', '#gizlilik-link']) await expect(page.locator(id)).toBeHidden();
   await expect(page.locator('#b-giris-liste .b-sesdegis')).toHaveCount(0);
 });
 

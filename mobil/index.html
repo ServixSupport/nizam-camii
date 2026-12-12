@@ -29,9 +29,9 @@
       document.querySelector('meta[name="apple-mobile-web-app-title"]').setAttribute('content', ad);
     }
     var oz = new URLSearchParams(location.search).get('onizleme');   // tam ekran tema önizlemesi (tema-onizleme.js)
-    var s = ['liste', 'gok', 'cini', 'zumrut'].indexOf(oz) >= 0 ? oz : localStorage.getItem('nzm.stil');
+    var s = ['gok', 'cini', 'zumrut'].indexOf(oz) >= 0 ? oz : localStorage.getItem('nzm.stil');
     if (s === 'klasik') s = 'gok';                                   /* eski Tema 2 (kemer) yerine gök (20-11-2026) */
-    if (['liste', 'gok', 'zumrut'].indexOf(s) < 0) s = 'cini';       /* Tema 3 (cini) varsayılan (kullanıcı isteği, 11-11-2026) */
+    if (['gok', 'zumrut'].indexOf(s) < 0) s = 'cini';       /* 12-12-2026: 'liste' kalktı → Tema 1 */       /* Tema 3 (cini) varsayılan (kullanıcı isteği, 11-11-2026) */
     document.documentElement.setAttribute('data-stil', s);
     /* sabit temalar (kullanıcı isteği, 20-11-2026): Otomatik / Açık / Koyu seçimi yok, her tema kendi (açık) haliyle */
     document.documentElement.setAttribute('data-tema', 'gunduz');
@@ -192,30 +192,48 @@
   <section class="sekme sayfa" id="s-ayarlar" data-sekme="ayarlar" hidden>
     <h1 data-t="title"></h1>
 
-    <section class="ayar">
-      <h2 class="ayar-baslik" data-t="lang"></h2>
-      <div class="segment" role="group" data-t-aria="lang" id="dil-secim"></div>
-    </section>
-
+    <!-- Ayarların sırası (kullanıcı isteği, 12-12-2026): dil (açılır liste) ve tasarım → bildirimler ve ses → diğer ayarlar → cami -->
     <section class="ayar">
       <h2 class="ayar-baslik" data-t="look"></h2>
-      <div class="ayar-kart">
+      <div class="ayar-kart satirli">
+        <div class="ayar-satir secimli">
+          <span class="ayar-ad" id="dil-ad" data-t="dilAd"></span>
+          <span class="b-sec dil-sec"><select id="dil-secim" aria-labelledby="dil-ad"></select></span>
+        </div>
         <!-- tema: tam ekran canlı önizleme açılır (tema-onizleme.js) -->
         <button type="button" class="ayar-satir" id="stil-ac">
           <span class="ayar-ad" data-t="stil"></span>
           <span class="ayar-deger" id="stil-ad"></span>
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>
         </button>
+        <!-- Tema 1: arka plan ve vurgu rengi (tema1.js; kullanıcı isteği 12-12-2026); diğer temalarda gizli -->
+        <div class="ayar-satir dikey" id="t1-zemin-satir" hidden>
+          <span class="ayar-ad" id="t1-zemin-ad" data-t="t1Zemin"></span>
+          <div class="t1-zeminler" role="group" aria-labelledby="t1-zemin-ad" id="t1-zeminler"></div>
+          <input type="file" accept="image/*" id="t1-foto" hidden>
+          <p class="ayar-not" id="t1-mesaj" role="status" hidden></p>
+        </div>
+        <div class="ayar-satir dikey" id="t1-vurgu-satir" hidden>
+          <span class="ayar-ad" id="t1-vurgu-ad" data-t="t1Vurgu"></span>
+          <div class="t1-renkler" role="group" aria-labelledby="t1-vurgu-ad" id="t1-renkler"></div>
+        </div>
       </div>
     </section>
 
-    <!-- Bildirimler ve ses: tek grup (kullanıcı isteği, 08-11-2026). Namaz vakti bildirimleri ayrı sayfada (#bildirimler,
-         kullanıcı isteği 19-11-2026: her vakit kendi satırında); burada o sayfaya giden satır. Alttaki bölümler (panel, sessiz …) aynı grubun kartları.
-         Başlık hep görünür (en alttaki kerahat süresi için); bildirim sunucusu yoksa sadece #b-git gizli. -->
-    <section class="ayar" id="bildirim-ayar">
+    <!-- Bildirimler ve ses (kullanıcı isteği, 12-12-2026): namaz vakti bildirimleri ve vakitten önce bildirimleri ayrı sayfalarda
+         (#bildirimler, #hatirlatma; genel aç/kapa yok), sessize alma (#sessiz), titreşim, bildirim çubuğu ve geri sayım (renk seçimi).
+         Bildirim sunucusu yoksa (tarayıcı) grup gizli. -->
+    <section class="ayar" id="bildirim-ayar" hidden>
       <h2 class="ayar-baslik" data-t="notif"></h2>
-      <a class="b-kart b-git" href="#bildirimler" id="b-git" hidden>
+      <a class="b-kart b-git" href="#bildirimler" id="b-git">
         <span class="b-git-metin"><span class="b-ana-ad" data-t="notifMaster"></span><span class="b-git-alt" id="b-git-alt"></span></span>
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
+      </a>
+    </section>
+
+    <section class="ayar grup-ici" id="b-once-ayar" hidden>
+      <a class="b-kart b-git" href="#hatirlatma" id="b-once-git">
+        <span class="b-git-metin"><span class="b-ana-ad" data-t="notifOnceSayfa"></span><span class="b-git-alt" id="b-once-git-alt"></span></span>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>
       </a>
     </section>
@@ -228,17 +246,6 @@
       </div>
     </section>
 
-    <section class="ayar grup-ici" id="sayac-ayar" hidden>
-      <div class="b-kart">
-        <div class="b-satir">
-          <span class="ad-ip"><span class="b-ana-ad" id="sayac-ad" data-t="sayacAna"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-sayac" data-ip-ad="sayac-ad"><span aria-hidden="true">?</span></button></span>
-          <button type="button" class="anahtar" role="switch" aria-checked="false" aria-labelledby="sayac-ad" id="sayac-anahtar"><span aria-hidden="true"></span></button>
-          <p class="ayar-not ipucu-not" id="ip-sayac" data-t="sayacNot" hidden></p>
-        </div>
-        <p class="b-mesaj" id="sayac-mesaj" role="status" hidden></p>
-      </div>
-    </section>
-
     <!-- Namaz vaktinde sessize alma: ayrı sayfada (#sessiz; kullanıcı isteği 20-11-2026); burada o sayfaya giden satır -->
     <section class="ayar grup-ici" id="sessiz-ayar" hidden>
       <a class="b-kart b-git" href="#sessiz" id="sessiz-git">
@@ -247,20 +254,47 @@
       </a>
     </section>
 
-    <section class="ayar grup-ici" id="widget-ayar" hidden>
-      <div class="ayar-kart">
-        <span class="ad-ip"><span class="ayar-ad" id="widget-ad" data-t="widgetAna"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-widget" data-ip-ad="widget-ad"><span aria-hidden="true">?</span></button></span>
-        <span class="ayar-not ipucu-not" id="ip-widget" data-t="widgetNot" hidden></span>
+    <!-- Vakit girince gelen bildirimlerde titreşim (Android; kullanıcı isteği 12-12-2026) -->
+    <section class="ayar grup-ici" id="titresim-ayar" hidden>
+      <div class="b-kart">
+        <div class="b-satir">
+          <span class="b-ana-ad" id="titresim-ad" data-t="titresimAd"></span>
+          <button type="button" class="anahtar" role="switch" aria-checked="true" aria-labelledby="titresim-ad" id="titresim-anahtar"><span aria-hidden="true"></span></button>
+        </div>
       </div>
     </section>
 
-    <!-- Kerahat süresi: grubun en altında ek ayar (kullanıcı isteği 23-11-2026; 24-11-2026: Bildirimler ve ses altında, açıklamasız) -->
-    <section class="ayar grup-ici" id="kerahat-ayar">
-      <div class="ayar-kart">
+    <!-- Bildirim çubuğu ve geri sayım (Android): açıkken renk (beyaz, siyah, şeffaf; kullanıcının örneği, 12-12-2026) -->
+    <section class="ayar grup-ici" id="sayac-ayar" hidden>
+      <div class="b-kart">
+        <div class="b-satir">
+          <span class="ad-ip"><span class="b-ana-ad" id="sayac-ad" data-t="sayacAna"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-sayac" data-ip-ad="sayac-ad"><span aria-hidden="true">?</span></button></span>
+          <button type="button" class="anahtar" role="switch" aria-checked="false" aria-labelledby="sayac-ad" id="sayac-anahtar"><span aria-hidden="true"></span></button>
+          <p class="ayar-not ipucu-not" id="ip-sayac" data-t="sayacNot" hidden></p>
+        </div>
+        <div class="b-satir dikey" id="panel-renk-satir" hidden>
+          <span class="b-ad" id="panel-renk-ad" data-t="panelRenkAd"></span>
+          <div class="b-once" role="group" aria-labelledby="panel-renk-ad" id="panel-renk"></div>
+        </div>
+        <p class="b-mesaj" id="sayac-mesaj" role="status" hidden></p>
+      </div>
+    </section>
+
+    <!-- Diğer ayarlar (kullanıcı isteği, 12-12-2026): kerahat süresi; iPhone'da widget açıklaması -->
+    <section class="ayar" id="diger-ayar">
+      <h2 class="ayar-baslik" data-t="digerAyar"></h2>
+      <div class="ayar-kart" id="kerahat-ayar">
         <div class="ayar-satir secimli">
           <span class="ayar-ad" id="kerahat-ad" data-t="kerahatAyar"></span>
           <span class="b-sec"><select id="kerahat-sure" aria-labelledby="kerahat-ad"></select></span>
         </div>
+      </div>
+    </section>
+
+    <section class="ayar grup-ici" id="widget-ayar" hidden>
+      <div class="ayar-kart">
+        <span class="ad-ip"><span class="ayar-ad" id="widget-ad" data-t="widgetAna"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-widget" data-ip-ad="widget-ad"><span aria-hidden="true">?</span></button></span>
+        <span class="ayar-not ipucu-not" id="ip-widget" data-t="widgetNot" hidden></span>
       </div>
     </section>
 
@@ -299,32 +333,33 @@
     </section>
   </section>
 
-  <!-- ===== NAMAZ VAKTİ BİLDİRİMLERİ (#bildirimler; kullanıcı isteği 19-11-2026, örnek: başka bir uygulamanın ayarları) =====
-       Her vakit kendi satırında: vakit girince (anahtar, ses) ve vakitten önce (anahtar, kaç dakika). bildirim.js çizer. -->
+  <!-- ===== NAMAZ VAKTİ BİLDİRİMLERİ (#bildirimler; kullanıcı isteği 19-11-2026) ve VAKİTTEN ÖNCE BİLDİRİMLERİ (#hatirlatma;
+       12-12-2026: ayrı sayfalar, genel aç/kapa yok; bir vakit açılınca bildirimler açılır, hepsi kapanınca kapanır). bildirim.js çizer. -->
   <section class="sekme sayfa bildirimler" id="s-bildirimler" data-sekme="bildirimler" hidden>
     <a class="geri" href="#ayarlar">
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
       <span data-t="tabSettings"></span>
     </a>
     <div class="sayfa-bas"><h1 data-t="notifMaster"></h1></div>
-    <div class="b-kart">
-      <div class="b-satir">
-        <span class="b-ana-ad" id="b-ana-ad" data-t="notifMaster"></span>
-        <button type="button" class="anahtar" role="switch" aria-checked="false" aria-labelledby="b-ana-ad" id="b-ana"><span aria-hidden="true"></span></button>
-      </div>
-      <p class="b-mesaj" id="b-mesaj" role="status" hidden></p>
-    </div>
-    <div class="b-secenekler" id="b-secenekler">
-      <section class="ayar">
-        <h2 class="ayar-baslik" id="b-giris-ad"><span class="ad-ip"><span id="b-giris-baslik" data-t="notifGirisBaslik"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-ses" data-ip-ad="b-giris-baslik"><span aria-hidden="true">?</span></button></span></h2>
-        <p class="ayar-not ipucu-not" id="ip-ses" data-t="notifSesNot" hidden></p>
-        <div class="b-kart b-vliste" id="b-giris-liste" role="group" aria-labelledby="b-giris-baslik"></div>
-      </section>
-      <section class="ayar">
-        <h2 class="ayar-baslik" id="b-once-baslik" data-t="notifOnceBaslik"></h2>
-        <div class="b-kart b-vliste" id="b-once-liste" role="group" aria-labelledby="b-once-baslik"></div>
-      </section>
-    </div>
+    <p class="b-mesaj b-sayfa-mesaj" id="b-mesaj" role="status" hidden></p>
+    <section class="ayar b-icerik">
+      <h2 class="ayar-baslik" id="b-giris-ad"><span class="ad-ip"><span id="b-giris-baslik" data-t="notifGirisBaslik"></span><button type="button" class="ipucu" aria-expanded="false" aria-controls="ip-ses" data-ip-ad="b-giris-baslik"><span aria-hidden="true">?</span></button></span></h2>
+      <p class="ayar-not ipucu-not" id="ip-ses" data-t="notifSesNot" hidden></p>
+      <div class="b-kart b-vliste" id="b-giris-liste" role="group" aria-labelledby="b-giris-baslik"></div>
+    </section>
+  </section>
+
+  <section class="sekme sayfa bildirimler" id="s-hatirlatma" data-sekme="hatirlatma" hidden>
+    <a class="geri" href="#ayarlar">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      <span data-t="tabSettings"></span>
+    </a>
+    <div class="sayfa-bas"><h1 data-t="notifOnceSayfa"></h1></div>
+    <p class="b-mesaj b-sayfa-mesaj" id="b-mesaj-once" role="status" hidden></p>
+    <section class="ayar b-icerik">
+      <h2 class="ayar-baslik" id="b-once-baslik" data-t="notifOnceBaslik"></h2>
+      <div class="b-kart b-vliste" id="b-once-liste" role="group" aria-labelledby="b-once-baslik"></div>
+    </section>
   </section>
 
   <!-- ===== NAMAZ VAKTİNDE SESSİZE ALMA (#sessiz; kullanıcı isteği 20-11-2026, bildirimler sayfası gibi). yerel-ayar.js çizer; sadece Android -->

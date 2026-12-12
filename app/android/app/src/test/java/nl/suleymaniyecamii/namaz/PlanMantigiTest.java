@@ -37,6 +37,14 @@ public class PlanMantigiTest {
     }
 
     @Test
+    public void titresimEki_varsayilanTitresimli() throws Exception {
+        assertEquals("_t", PlanMantigi.titresimEki(null));
+        assertEquals("_t", PlanMantigi.titresimEki(new JSONObject()));
+        assertEquals("_t", PlanMantigi.titresimEki(new JSONObject().put("titresim", true)));
+        assertEquals("_n", PlanMantigi.titresimEki(new JSONObject().put("titresim", false)));
+    }
+
+    @Test
     public void vaktiGelenBildirim_sadeceAraliktakiler_ayniEtikettenSonuncusu() throws Exception {
         JSONObject p = plan(true);
         assertEquals(0, PlanMantigi.vaktiGelenBildirimler(p, T, T + 10 * DK).size());

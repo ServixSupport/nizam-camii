@@ -11,6 +11,9 @@ export const ALADHAN_DUZELTME = { Imsak: 48, Fajr: 0, Sunrise: 0, Dhuhr: 0, Asr:
 export const ALADHAN_KONUM = { latitude: 52.36523, longitude: 4.79997, method: 13 };
 export const HICRI_AY = ['', 'Muharram', 'Safar', 'Rabi\' al-Awwal', 'Rabi\' al-Thani', 'Jumada al-Awwal',
   'Jumada al-Thani', 'Rajab', 'Sha\'ban', 'Ramadan', 'Shawwal', 'Dhu al-Qa\'dah', 'Dhu al-Hijjah'];
+/** Türkçe seçiliyken hicri ay Türkçe (kullanıcı isteği, 12-12-2026: "3 Recep 1448"; NL/EN'de "3 Rajab 1448"). */
+export const HICRI_AY_TR = ['', 'Muharrem', 'Safer', 'Rebiülevvel', 'Rebiülahir', 'Cemaziyelevvel',
+  'Cemaziyelahir', 'Recep', 'Şaban', 'Ramazan', 'Şevval', 'Zilkade', 'Zilhicce'];
 
 const GUN_KISA = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const pad = (n) => String(n).padStart(2, '0');
@@ -91,9 +94,9 @@ export function aladhanGunu(data) {
   };
 }
 
-export function hicriYazi(h) {
+export function hicriYazi(h, dil = 'nl') {
   if (!h) return '';
-  return `${h.gun} ${HICRI_AY[h.ay] || h.ayAd} ${h.yil}`.trim();
+  return `${h.gun} ${(dil === 'tr' ? HICRI_AY_TR : HICRI_AY)[h.ay] || h.ayAd} ${h.yil}`.trim();
 }
 
 const hhmm = (dk) => { const x = ((dk % 1440) + 1440) % 1440; return `${pad(Math.floor(x / 60))}:${pad(x % 60)}`; };

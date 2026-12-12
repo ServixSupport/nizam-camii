@@ -14,10 +14,11 @@ import { yerelPlan, PLAN_GUN } from './yerel-plan.js';
 import { yerelAyarlar } from './yerel-ayar.js';
 import { gokFazi, gokYayCiz, zumrutCiz } from './tema-ciz.js';
 import { temaOnizleme } from './tema-onizleme.js';
+import { ZEMINLER, VURGULAR, tema1Oku, tema1Uygula, zeminSec, vurguSec, fotoSakla } from './tema1.js';
 
 // TV'nin anahtarları (vakitler, nizam-tema, nizam-sayac) kullanılmaz; hepsi "nzm." ile başlar.
 const DEPO = { dil: 'nzm.dil', tema: 'nzm.tema', stil: 'nzm.stil', vakit: 'nzm.vakit', aladhan: 'nzm.aladhan', icerik: 'nzm.icerik', kerahat: 'nzm.kerahat' };
-const SEKMELER = ['ana', 'faaliyetler', 'programlar', 'ayarlar', 'bildirimler', 'sessiz', 'gizlilik'];
+const SEKMELER = ['ana', 'faaliyetler', 'programlar', 'ayarlar', 'bildirimler', 'hatirlatma', 'sessiz', 'gizlilik'];
 const BOS_ICERIK = { guncelleme: null, faaliyetler: [], programlar: [] };
 const ICERIK_ARALIK = 2 * 60 * 1000;      // içerik en fazla 2 dakikada bir istenir (CDN de 2 dk tutar)
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -35,7 +36,8 @@ const durum = {
   // tasarım: 'liste' (Tema 1: yeşil desenli bant ve büyük vakit listesi), 'klasik' (Tema 2: kemer),
   // 'cini' (Tema 3, 09-11-2026: caminin fotoğrafı, karolu sayaç, oklu tarih). Kullanıcı isteği (11-11-2026): Tema 3 varsayılan; seçmeyenler de bunu görür.
   // 20-11-2026: Tema 2 (kemer) yerine 'gok' (gökyüzü, güneş yayı); 'zumrut' Tema 4. Eski 'klasik' kaydı Tema 2'ye geçer.
-  stil: onizleme || (() => { const s = oku(DEPO.stil); return s === 'klasik' ? 'gok' : ['liste', 'gok', 'zumrut'].includes(s) ? s : 'cini'; })(),
+  // 12-12-2026 (kullanıcı isteği): yeşil desenli 'liste' kalktı (kaydı Tema 1'e döner); 'zumrut' artık Tema 3 (koyu, sistem renkleri).
+  stil: onizleme || (() => { const s = oku(DEPO.stil); return s === 'klasik' ? 'gok' : ['gok', 'zumrut'].includes(s) ? s : 'cini'; })(),
   // kerahat süresi (dk; Ayarlar → Vakitler, 23-11-2026): güneş doğduktan sonra ve Akşam'dan önce
   kerahat: (() => { const n = Number(oku(DEPO.kerahat)); return KERAHAT_SECENEK.includes(n) ? n : KERAHAT_DK; })(),
   diyanet: new Map(),      // 'GG.AA.YYYY' → gün
@@ -166,10 +168,10 @@ async function planGonder() {
     const ymd = gunEkle(bugun, i);
     const o = olaylar(ymd);
     const g = gunVerisi(ymd);
-    if (o.length) gunler.push({ ymd, olaylar: o, hicri: g && g.hicri ? hicriYazi(g.hicri) : '' });
+    if (o.length) gunler.push({ ymd, olaylar: o, hicri: g && g.hicri ? hicriYazi(g.hicri, durum.dil) : '' });
   }
   const y = yerelAyar.ayar();
-  const plan = yerelPlan({ gunler, bildirim: bld.ayar(), sessiz: y.sessiz, sayac: y.sayac, dil: durum.dil, t: L(), simdi: Date.now() });
+  const plan = yerelPlan({ gunler, bildirim: bld.ayar(), sessiz: y.sessiz, sayac: y.sayac, titresim: y.titresim, panelRenk: y.panelRenk, dil: durum.dil, t: L(), simdi: Date.now() });
   try { await cami.planKur({ plan }); } catch { /* telefon eklentisi yanıt vermedi: sonraki açılışta yeniden */ }
 }
 
@@ -257,19 +259,78 @@ function metinleriYaz() {
   for (const el of $$('[data-t-alt]')) el.setAttribute('alt', t[el.dataset.tAlt]);
   for (const b of $$('.ipucu')) b.setAttribute('aria-label', `${t.uitleg}: ${$(`#${b.dataset.ipAd}`).textContent}`);
 
+  // dil: açılır liste (kullanıcı isteği, 12-12-2026)
   const dil = $('#dil-secim');
-  dil.replaceChildren(...DILLER.map(([k, ad]) => {
-    const b = document.createElement('button');
-    b.type = 'button'; b.textContent = ad; b.lang = k;
-    b.setAttribute('aria-pressed', String(k === durum.dil));
-    b.addEventListener('click', () => dilSec(k));
-    return b;
-  }));
-  $('#stil-ad').textContent = t[{ liste: 'stilListe', gok: 'stilGok', cini: 'stilCini', zumrut: 'stilZumrut' }[durum.stil]];
+  if (!dil.options.length) {
+    dil.append(...DILLER.map(([k, ad]) => Object.assign(document.createElement('option'), { value: k, textContent: ad, lang: k })));
+    dil.addEventListener('change', () => dilSec(dil.value));
+  }
+  dil.value = durum.dil;
+  tema1Ciz();
+  $('#stil-ad').textContent = t[{ gok: 'stilGok', cini: 'stilCini', zumrut: 'stilZumrut' }[durum.stil]];
   kerahatSecimi();
   document.documentElement.style.setProperty('--t4Sonraki', JSON.stringify(t.t4Sonraki));   // Tema 4: "Sıradaki" rozeti (CSS)
   _tarihImza = ''; _satirImza = ''; _gunImza = '';
   bld.ciz();
+}
+
+// ---------------- Tema 1: arka plan ve vurgu rengi (tema1.js; kullanıcı isteği 12-12-2026) ----------------
+let t1 = tema1Oku();
+tema1Uygula(document.documentElement, t1);
+const TIK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+function t1Degisti() { t1 = tema1Oku(); tema1Uygula(document.documentElement, t1); tema1Ciz(); }
+function tema1Ciz() {
+  const t = L();
+  const goster = durum.stil === 'cini';
+  $('#t1-zemin-satir').hidden = !goster;
+  $('#t1-vurgu-satir').hidden = !goster;
+  const kap = $('#t1-zeminler'), renk = $('#t1-renkler');
+  if (!kap.children.length) {
+    kap.append(...ZEMINLER.map((z) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 't1-zemin'; b.dataset.zemin = z;
+      b.innerHTML = `<span class="t1-ornek t1z-${z}" aria-hidden="true"></span><span class="t1-zemin-ad"></span>`;
+      b.addEventListener('click', () => {
+        // kendi fotoğrafı: yoksa veya zaten seçiliyse telefonun resimleri açılır (değiştirmek için)
+        if (z === 'kendi' && (!t1.foto || t1.zemin === 'kendi')) { $('#t1-foto').click(); return; }
+        zeminSec(z); t1Degisti();
+      });
+      return b;
+    }));
+    $('#t1-foto').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      let ok = false;
+      try { ok = await fotoSakla(f); } catch { ok = false; }
+      const m = $('#t1-mesaj');
+      m.hidden = ok; m.textContent = ok ? '' : L().t1FotoHata;
+      t1Degisti();
+    });
+    renk.append(...Object.entries(VURGULAR).map(([k, [ana]]) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 't1-renk'; b.dataset.renk = k;
+      b.style.setProperty('--r', ana);
+      b.addEventListener('click', () => { vurguSec(k); t1Degisti(); });
+      return b;
+    }));
+  }
+  for (const b of kap.children) {
+    const z = b.dataset.zemin, secili = t1.zemin === z;
+    b.setAttribute('aria-pressed', String(secili));
+    b.querySelector('.t1-zemin-ad').textContent = z === 'kendi' && !t1.foto ? t.t1FotoSec : t.t1ZeminAd[z];
+    const ornek = b.querySelector('.t1-ornek');
+    if (z === 'kendi') {
+      ornek.style.backgroundImage = t1.foto ? `url("${t1.foto}")` : '';
+      ornek.classList.toggle('bos', !t1.foto);
+    }
+  }
+  for (const b of renk.children) {
+    const secili = t1.vurgu === b.dataset.renk;
+    b.setAttribute('aria-pressed', String(secili));
+    b.setAttribute('aria-label', t.t1VurguAd[b.dataset.renk]);
+    b.innerHTML = secili ? TIK : '';
+  }
 }
 
 // kerahat süresi seçimi (Ayarlar → Vakitler; kullanıcı isteği 23-11-2026)
@@ -309,6 +370,7 @@ function stilSec(k) {
   _gunKayma = 0;
   durumCubugu();
   metinleriYaz(); ciz(); anaSigdir();
+  if (yerelMi) yerelAyar.ciz();
 }
 // Sabit temalar (kullanıcı isteği, 20-11-2026): Otomatik / Açık / Koyu seçimi kaldırıldı; her tema kendi (açık) haliyle.
 // Koyu renkler CSS'te duruyor (data-tema="gece"): ileride ayrı, sabit tema olarak kullanılabilir.
@@ -320,7 +382,7 @@ function temaUygula() {
 }
 
 // ---------------- sekmeler ----------------
-const ALT_SAYFALAR = ['bildirimler', 'sessiz', 'gizlilik'];     // Ayarlar'ın alt sayfaları: geri tuşu Ayarlar'a döner
+const ALT_SAYFALAR = ['bildirimler', 'hatirlatma', 'sessiz', 'gizlilik'];     // Ayarlar'ın alt sayfaları: geri tuşu Ayarlar'a döner
 function aktifSekme() {
   const ad = decodeURIComponent(location.hash.replace('#', ''));
   const m = ad.match(/^faaliyet\/(f-[a-z0-9]{4,12})$/);
@@ -504,11 +566,11 @@ function tarihCiz(simdi) {
   for (const x of new Intl.DateTimeFormat(t.locale, { timeZone: AMS, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date(simdi))) p[x.type] = x.value;
   $('.miladi').textContent = `${p.weekday} · ${p.day} ${p.month} ${p.year}`.toLocaleUpperCase(t.locale);
   const g = gunVerisi(durum.gun);
-  $('.hicri').textContent = g ? hicriYazi(g.hicri) : ' ';
+  $('.hicri').textContent = g ? hicriYazi(g.hicri, durum.dil) : ' ';
   const k = {};
   for (const x of new Intl.DateTimeFormat(t.locale, { timeZone: AMS, day: 'numeric', month: 'short', year: 'numeric' }).formatToParts(new Date(simdi))) k[x.type] = x.value;
   const miladiKisa = `${k.day} ${String(k.month).replace(/\.$/, '')} ${k.year}`;
-  $('.tarih-kisa').textContent = g ? `${hicriYazi(g.hicri)} • ${miladiKisa}` : miladiKisa;
+  $('.tarih-kisa').textContent = g ? `${hicriYazi(g.hicri, durum.dil)} • ${miladiKisa}` : miladiKisa;
 }
 
 // ---------------- Tema 1 ve 3: oklu tarih ----------------
@@ -526,7 +588,7 @@ function gunGezCiz() {
   for (const x of new Intl.DateTimeFormat(t.locale, { timeZone: AMS, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).formatToParts(new Date(`${ymd}T12:00:00Z`))) p[x.type] = x.value;
   $('#gun-miladi').textContent = `${p.weekday.charAt(0).toLocaleUpperCase(t.locale)}${p.weekday.slice(1)} ${p.day} ${p.month} ${p.year}`;
   const g = gunVerisi(ymd);
-  $('#gun-hicri').textContent = g ? hicriYazi(g.hicri) : ' ';
+  $('#gun-hicri').textContent = g ? hicriYazi(g.hicri, durum.dil) : ' ';
   $('#gun-onceki').disabled = !gunVar(_gunKayma - 1);
   $('#gun-sonraki').disabled = !gunVar(_gunKayma + 1);
 }
@@ -586,7 +648,7 @@ function ciz() {
   }
   // Tema 1 ve Tema 3 (20-11-2026, örnek resme göre): "Vaktin çıkmasına": sayaç içinde bulunulan vaktin bitişine;
   // İmsak → Sabah namazı "Sabah namazına", Güneş → Öğle "Öğle namazına". Tema 3'te altında sıradaki vakit ve saati.
-  const vs = ['liste', 'cini'].includes(document.documentElement.dataset.stil) ? vakitSonu(simdi, durum.olay.bugun, durum.olay.yarin) : null;
+  const vs = document.documentElement.dataset.stil === 'cini' ? vakitSonu(simdi, durum.olay.bugun, durum.olay.yarin) : null;
   $('.sira-etiket').textContent = vs && vs.tur === 'giris' ? t.namazina(t.names[vs.vakit]) : t.vaktinCikmasina;
   if (vs) $('.sayac').textContent = geriSayim(vs.hedef - simdi);
   kerahatCiz(simdi, true);
@@ -730,13 +792,10 @@ if (yerelAyar) { durumCubugu(); yerelAyar.hazirla(); }
 function bantYuksekligi() {
   const ana = $('.sekme-ana');
   const stil = document.documentElement.dataset.stil;
-  if (stil !== 'liste' && stil !== 'cini') return;
+  if (stil !== 'cini') return;
   const k = $('.kemer').getBoundingClientRect(), a = ana.getBoundingClientRect();
   if (!k.height) return;
-  const tarih = $('.gun-gez').getBoundingClientRect();
-  const alt = stil === 'cini' ? $('.sol').getBoundingClientRect().bottom   // Tema 3: fotoğraf tarihin hemen üstünde biter (artan yer fotoğrafta; 20-11-2026)
-    : tabletMi.matches ? k.bottom + 16
-      : tarih.top + 26;                          // Tema 1: yaprağın (tarih + liste) yuvarlak köşelerine kadar
+  const alt = $('.sol').getBoundingClientRect().bottom;   // Tema 1: fotoğraf tarihin hemen üstünde biter (artan yer fotoğrafta; 20-11-2026)
   ana.style.setProperty('--bant-yuk', `${Math.round(alt - a.top)}px`);
 }
 function anaSigdir() {
@@ -749,7 +808,7 @@ function anaSigdir() {
     return;
   }
   const ekran = Math.min(window.innerHeight, kok.clientHeight);
-  if (['cini', 'gok', 'zumrut'].includes(kok.dataset.stil)) {   // Tema 1, 2, 4: yükseklikler CSS'te (--ekran)
+  if (['cini', 'gok', 'zumrut'].includes(kok.dataset.stil)) {   // Tema 1, 2, 3: yükseklikler CSS'te (--ekran)
     kemer.style.setProperty('--k', '1');
     kok.style.setProperty('--ekran', `${ekran}px`);
     // yine de sığmazsa vakit satırları küçülür (en az 40 px): ana ekran aşağı yukarı kaymasın (kullanıcı isteği, 20-11-2026).
@@ -765,19 +824,6 @@ function anaSigdir() {
       liste.style.setProperty('--satir', `${Math.max(kok.classList.contains('kisa-ekran') ? 30 : 40, yeni)}px`);
     }
     const sigiyor = $('main').offsetHeight <= ekran + 12;
-    kok.classList.toggle('kaydirma-yok', sigiyor);
-    if (sigiyor && window.scrollY) window.scrollTo(0, 0);
-    return;
-  }
-  if (kok.dataset.stil === 'liste') {
-    kemer.style.setProperty('--k', '1');
-    const satirlar = $$('.vakitler > li:not([hidden])');
-    const n = satirlar.length || VAKITLER.length;
-    const h = satirlar.length ? satirlar[0].offsetHeight : 64;
-    const geri = $('main').offsetHeight - n * h;                 // satırlar dışındaki her şey
-    const yeni = Math.min(84, Math.max(46, Math.floor((ekran - geri - 2) / n)));
-    kok.style.setProperty('--satir', `${yeni}px`);
-    const sigiyor = geri + n * yeni <= ekran + 12;
     kok.classList.toggle('kaydirma-yok', sigiyor);
     if (sigiyor && window.scrollY) window.scrollTo(0, 0);
     return;

@@ -4,4 +4,6 @@
     <color name="cami_krem">#F6F1E7</color>
     <color name="cami_yesil">#235A2C</color>
     <color name="cami_kirmizi">#D3352A</color>
+    <!-- siyah bildirim çubuğunda sıradaki vakit (koyu zeminde okunur; 12-12-2026) -->
+    <color name="cami_kirmizi_acik">#FF6B5E</color>
 </resources>

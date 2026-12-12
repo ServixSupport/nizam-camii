@@ -41,6 +41,14 @@ final class PlanMantigi {
      * Bildirimin "ses" alanına göre kanal (kullanıcı isteği, 08-11-2026): "ezan-3" → "vakit_ezan_3" (res/raw/ezan_3);
      * yoksa veya bilinmiyorsa telefonun bildirim sesi.
      */
+    /**
+     * Vakit bildirimlerinin kanal eki: titreşimli "_t", titreşimsiz "_n" (kullanıcı isteği, 12-12-2026: titreşim seçeneği).
+     * Android'de kanalın titreşimi sonradan değiştirilemez: her ayar kendi kanalında (eski ayarın kanalları silinir).
+     */
+    static String titresimEki(JSONObject plan) {
+        return plan != null && !plan.optBoolean("titresim", true) ? "_n" : "_t";
+    }
+
     static String kanal(String ses) {
         return ses != null && ses.matches("ezan-[1-9][0-9]?") ? "vakit_ezan_" + ses.substring(5) : KANAL_VAKIT;
     }

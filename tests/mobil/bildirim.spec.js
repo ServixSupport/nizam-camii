@@ -6,7 +6,6 @@ import { bildirimKur } from '../yardimci/bildirim-tarayici.js';
 import { mockla } from '../yardimci/tv.js';
 
 const ZAMAN = '2026-10-28T10:00:00.500+01:00';
-const ana = (page) => page.getByRole('switch', { name: 'Meldingen voor gebedstijden' });
 const zil = (page, ad) => page.locator(`.vakitler li[data-key="${ad}"] .v-zil`);
 // her vakit kendi satırında: anahtar ve (vakitten önce) dakika seçimi
 const giris = (page, ad) => page.locator('#b-giris-liste').getByRole('switch', { name: `Melding bij begin gebedstijd: ${ad}` });
@@ -14,129 +13,142 @@ const once = (page, ad) => page.locator('#b-once-liste').getByRole('switch', { n
 const onceDk = (page, ad) => page.locator('#b-once-liste').getByRole('combobox', { name: `${ad}: Herinner me vooraf` });
 const acik = (page, liste) => page.locator(`${liste} .b-vsatir:not(.kapali) .b-vsatir-ad`).allTextContents();
 
-test('sunucu kurulmamışsa bildirim satırı ve ziller hiç görünmez (başlık kerahat süresi için kalır)', async ({ page }) => {
+test('sunucu kurulmamışsa bildirim grubu, sayfaların içeriği ve ziller hiç görünmez; kerahat "Diğer ayarlar"da', async ({ page }) => {
   await bildirimKur(page, { zaman: ZAMAN, aktif: false });
   await mobilAc(page, { zaman: ZAMAN });
   await expect(page.locator('.v-zil:visible')).toHaveCount(0);
   await page.goto('/mobil/#ayarlar');
   await expect(page.locator('#s-ayarlar h1')).toBeVisible();
-  await expect(page.locator('#b-git')).toBeHidden();
-  await expect(page.locator('#bildirim-ayar h2')).toBeVisible();                 // grubun altında kerahat süresi (24-11-2026)
+  await expect(page.locator('#bildirim-ayar')).toBeHidden();
+  await expect(page.locator('#b-once-ayar')).toBeHidden();
+  await expect(page.locator('#diger-ayar h2')).toHaveText('OVERIGE INSTELLINGEN');
   await expect(page.locator('#kerahat-sure')).toBeVisible();
   await page.goto('/mobil/#bildirimler');
-  await expect(page.locator('#b-ana')).toBeHidden();
+  await expect(page.locator('#b-giris-liste')).toBeHidden();
 });
 
-test('tasarımdaki başlangıç ayarı, ayrı sayfada her vakit kendi satırında; sayfa açılınca izin İSTENMEZ', async ({ page }) => {
+// 12-12-2026 (kullanıcı isteği): genel aç/kapa yok; namaz vakti bildirimleri ve vakitten önce bildirimleri ayrı sayfalarda
+test('iki ayrı sayfa, genel anahtar yok; başta hiçbir vakit açık değil; sayfa açılınca izin İSTENMEZ', async ({ page }) => {
   const b = await bildirimKur(page, { zaman: ZAMAN });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
-  await expect(page.locator('#bildirim-ayar')).toBeVisible();
   await expect(page.locator('#bildirim-ayar h2')).toHaveText('MELDINGEN EN GELUID');
-  // Ayarlar'da sadece ayrı sayfaya giden satır (kullanıcı isteği, 19-11-2026)
   await expect(page.locator('#b-git')).toContainText('Meldingen voor gebedstijden');
   await expect(page.locator('#b-git-alt')).toHaveText('Uit');
+  await expect(page.locator('#b-once-git')).toContainText('Herinneringen vóór gebedstijd');
+  await expect(page.locator('#b-once-git-alt')).toHaveText('Uit');
   await page.locator('#b-git').click();
   await expect(page).toHaveURL(/#bildirimler$/);
   await expect(page.locator('#s-bildirimler h1')).toHaveText('Meldingen voor gebedstijden');
   await expect(page.locator('.menu-oge[data-sekme="ayarlar"]')).toHaveAttribute('aria-current', 'page');
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(page.getByRole('switch', { name: 'Meldingen voor gebedstijden' })).toHaveCount(0);
   await expect(page.locator('#b-giris-liste .b-vsatir')).toHaveCount(7);
-  await expect(page.locator('#b-once-liste .b-vsatir')).toHaveCount(7);
-  expect(await acik(page, '#b-giris-liste')).toEqual(['Fadjr', 'Dhoehr', 'Asr', 'Maghrib', 'Isha']);
-  expect(await acik(page, '#b-once-liste')).toEqual(['Fadjr', 'Dhoehr', 'Asr', 'Maghrib', 'Isha']);   // vakitten önce ayrı seçilir
-  await expect(giris(page, 'Imsak')).toHaveAttribute('aria-checked', 'false');
-  await expect(onceDk(page, 'Isha')).toHaveValue('15');
-  await expect(onceDk(page, 'Isha').locator('option')).toHaveText(['5 min van tevoren', '10 min van tevoren', '15 min van tevoren', '30 min van tevoren']);
-  await expect(onceDk(page, 'Imsak')).toBeHidden();                         // kapalı vaktin dakikası görünmez
+  expect(await acik(page, '#b-giris-liste')).toEqual([]);
   await expect(page.locator('#b-giris-liste .b-sesdegis')).toHaveCount(0); // tarayıcıda ses seçilemez
   await expect(page.locator('#b-giris-ad .ipucu')).toBeHidden();
-  await expect(page.locator('#b-secenekler')).toHaveClass(/soluk/);
-  await expect(page.locator('#s-bildirimler')).not.toContainText('IP-adres');      // gizlilik notu kaldırıldı (kullanıcı isteği, 06-11-2026)
+  await page.locator('#s-bildirimler .geri').click();
+  await page.locator('#b-once-git').click();
+  await expect(page).toHaveURL(/#hatirlatma$/);
+  await expect(page.locator('#s-hatirlatma h1')).toHaveText('Herinneringen vóór gebedstijd');
+  await expect(page.locator('#b-once-liste .b-vsatir')).toHaveCount(7);
+  expect(await acik(page, '#b-once-liste')).toEqual([]);
+  await expect(onceDk(page, 'Imsak')).toBeHidden();                         // kapalı vaktin dakikası görünmez
   expect(await page.evaluate(() => window.__test.izinSorulan)).toBe(0);
   expect(b.istekler.filter((i) => i.yol === '/api/bildirim/abone')).toHaveLength(0);
 });
 
-test('aç → izin bir kez, abonelik sunucuda; ayarlar ve dil değişince sunucu güncellenir; kapat → silinir', async ({ page }) => {
+test('ilk vakit açılınca izin bir kez, abonelik sunucuda (sadece o vakit); değişince sunucu güncellenir; son vakit kapanınca silinir', async ({ page }) => {
   const b = await bildirimKur(page, { zaman: ZAMAN });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler' });
-  await ana(page).click();
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'true');
+  await giris(page, 'Maghrib').click();
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'true');
   await expect(page.locator('.bildirim')).toHaveText('Meldingen staan aan');
   expect(await page.evaluate(() => window.__test)).toMatchObject({ izinSorulan: 1, aboneOlunan: 1 });
-  expect(b.kayitlar()).toEqual([expect.objectContaining({ abonelik: b.abonelik, dil: 'nl', vakitler: ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'], once: 15, giris: true })]);
-  expect(b.kayitlar()[0].onceDk).toEqual({ Imsak: 15, Fajr: 15, Sunrise: 15, Dhuhr: 15, Asr: 15, Maghrib: 15, Isha: 15 });
-  await expect(page.locator('#b-secenekler')).not.toHaveClass(/soluk/);
-  expect(b.ortam._.kuyrukta.length).toBeGreaterThan(35);                   // bugün + yarın zamanlandı
+  expect(await acik(page, '#b-giris-liste')).toEqual(['Maghrib']);       // eski/varsayılan seçimler açılmaz
+  expect(b.kayitlar()).toEqual([expect.objectContaining({ abonelik: b.abonelik, dil: 'nl', vakitler: ['Maghrib'], onceVakitler: [], giris: true })]);
+  expect(b.ortam._.kuyrukta.length).toBeGreaterThan(0);                    // bugün + yarın zamanlandı
 
-  // her vakit ayrı (19-11-2026); hemen değil, kısa bir beklemeden sonra tek istekle
-  await onceDk(page, 'Isha').selectOption('5');
+  // her vakit ayrı; hemen değil, kısa bir beklemeden sonra tek istekle
   await giris(page, 'Imsak').click();
+  await giris(page, 'Isha').click();
+  await page.evaluate(() => { location.hash = '#hatirlatma'; });
   await once(page, 'Fadjr').click();
-  await giris(page, 'Asr').click();
-  await expect(onceDk(page, 'Fadjr')).toBeHidden();
+  await onceDk(page, 'Fadjr').selectOption('5');
   await page.clock.runFor(600);
-  await expect.poll(() => b.kayitlar()[0]).toMatchObject({ giris: true, vakitler: ['Imsak', 'Fajr', 'Dhuhr', 'Maghrib', 'Isha'], onceVakitler: ['Dhuhr', 'Asr', 'Maghrib', 'Isha'] });
-  expect(b.kayitlar()[0].onceDk).toMatchObject({ Isha: 5, Maghrib: 15 });
+  await expect.poll(() => b.kayitlar()[0]).toMatchObject({ giris: true, vakitler: ['Imsak', 'Maghrib', 'Isha'], onceVakitler: ['Fajr'] });
+  expect(b.kayitlar()[0].onceDk).toMatchObject({ Fajr: 5, Maghrib: 15 });
   expect(b.istekler.filter((i) => i.yol === '/api/bildirim/abone')).toHaveLength(2);
 
-  // Ayarlar'daki satırda özet; dil Ayarlar'da
-  await page.locator('#s-bildirimler .geri').click();
+  // Ayarlar'daki satırlarda özet; dil Ayarlar'da (açılır liste)
+  await page.locator('#s-hatirlatma .geri').click();
   await expect(page).toHaveURL(/#ayarlar$/);
-  await expect(page.locator('#b-git-alt')).toHaveText('Aan · 6 gebedstijden');
-  await page.getByRole('button', { name: 'Türkçe' }).click();
+  await expect(page.locator('#b-git-alt')).toHaveText('Aan · 3 gebedstijden');
+  await expect(page.locator('#b-once-git-alt')).toHaveText('Aan · 1 gebedstijd');
+  await page.locator('#dil-secim').selectOption('tr');
   await page.clock.runFor(600);
   await expect.poll(() => b.kayitlar()[0].dil).toBe('tr');
-  await expect(page.locator('#b-git-alt')).toHaveText('Açık · 6 vakit');
-  await page.locator('#b-git').click();
-  await expect(page.getByRole('switch', { name: 'Namaz vakti bildirimleri' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.locator('#b-git-alt')).toHaveText('Açık · 3 vakit');
+  await page.locator('#dil-secim').selectOption('nl');
 
-  await page.getByRole('switch', { name: 'Namaz vakti bildirimleri' }).click();
-  await expect(page.getByRole('switch', { name: 'Namaz vakti bildirimleri' })).toHaveAttribute('aria-checked', 'false');
+  // bütün vakitler kapanınca bildirimler kapanır, abonelik silinir
+  await page.evaluate(() => { location.hash = '#hatirlatma'; });
+  await once(page, 'Fadjr').click();
+  await page.evaluate(() => { location.hash = '#bildirimler'; });
+  for (const ad of ['Imsak', 'Maghrib']) await giris(page, ad).click();
+  await page.clock.runFor(600);
+  expect(await page.evaluate(() => window.__test.aboneliktenCikilan || 0)).toBe(0);
+  await giris(page, 'Isha').click();
   await expect.poll(() => b.kayitlar()).toEqual([]);
   expect(await page.evaluate(() => window.__test.aboneliktenCikilan)).toBe(1);
-  await expect(page.locator('.bildirim')).toHaveText('Bildirimler kapalı');
+  await expect(page.locator('.bildirim')).toHaveText('Meldingen staan uit');
+  expect(await acik(page, '#b-giris-liste')).toEqual([]);
 });
 
-test('ana ekrandaki ziller: açıkken vakit açılıp kapanır; kapalıyken dokununca bildirimler açılır', async ({ page }) => {
+test('ana ekrandaki ziller: kapalıyken dokununca sadece o vakit açılır (izin); açıkken açılıp kapanır; son zil kapanınca kapanır', async ({ page }) => {
   const b = await bildirimKur(page, { zaman: ZAMAN });
   await mobilAc(page, { zaman: ZAMAN });
   await expect(page.locator('.v-zil:visible')).toHaveCount(7);
   await expect(zil(page, 'Isha')).toHaveAttribute('aria-label', 'Melding voor Isha uit');
-  await zil(page, 'Imsak').click();                                         // izin penceresi → açılır, İmsak da eklenir
+  await zil(page, 'Imsak').click();                                         // izin penceresi → sadece İmsak açılır
   await expect(zil(page, 'Imsak')).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(() => b.kayitlar()[0] && b.kayitlar()[0].vakitler).toEqual(['Imsak', 'Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha']);
+  await expect.poll(() => b.kayitlar()[0] && b.kayitlar()[0].vakitler).toEqual(['Imsak']);
+  expect(b.kayitlar()[0].onceVakitler).toEqual(['Imsak']);
   expect(await page.evaluate(() => window.__test.izinSorulan)).toBe(1);
   await expect(zil(page, 'Sunrise')).toHaveAttribute('aria-pressed', 'false');
 
   await zil(page, 'Isha').click();
-  await expect(zil(page, 'Isha')).toHaveAttribute('aria-pressed', 'false');
-  await expect(zil(page, 'Isha')).toHaveAttribute('aria-label', 'Melding voor Isha uit');
-  await expect(page.locator('.bildirim')).toHaveText('Melding voor Isha uit');
+  await expect(zil(page, 'Isha')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.bildirim')).toHaveText('Melding voor Isha aan');
   await page.clock.runFor(600);
-  await expect.poll(() => b.kayitlar()[0].vakitler).toEqual(['Imsak', 'Fajr', 'Dhuhr', 'Asr', 'Maghrib']);
+  await expect.poll(() => b.kayitlar()[0].vakitler).toEqual(['Imsak', 'Isha']);
+  await zil(page, 'Isha').click();
+  await expect(zil(page, 'Isha')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.bildirim')).toHaveText('Melding voor Isha uit');
   // ana ekran yine kaymaz, Isha menünün üstünde
   const isha = await page.locator('li[data-key="Isha"]').boundingBox();
   const menu = await page.locator('.menu').boundingBox();
   expect(isha.y + isha.height).toBeLessThanOrEqual(menu.y + 1);
+  await zil(page, 'Imsak').click();                                         // son açık vakit: bildirimler kapanır
+  await expect.poll(() => b.kayitlar()).toEqual([]);
+  await expect(zil(page, 'Imsak')).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('izin verilmezse açıklama çıkar, kapalı kalır', async ({ page }) => {
+test('izin verilmezse açıklama çıkar, vakit kapalı kalır', async ({ page }) => {
   const b = await bildirimKur(page, { zaman: ZAMAN, izinCevabi: 'denied' });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler' });
-  await ana(page).click();
+  await giris(page, 'Maghrib').click();
   await expect(page.locator('#b-mesaj')).toHaveText('Meldingen zijn niet toegestaan. Je kunt ze aanzetten in de instellingen van je telefoon.');
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'false');
   expect(b.kayitlar()).toEqual([]);
 });
 
 test('izin sonradan telefonun ayarlarından kaldırıldıysa: açılışta kapalı görünür', async ({ page }) => {
   await bildirimKur(page, { zaman: ZAMAN });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler' });
-  await ana(page).click();
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'true');
+  await giris(page, 'Maghrib').click();
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'true');
   await page.evaluate(() => sessionStorage.setItem('__izin', 'denied'));
   await page.reload();
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'false');
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'false');
 });
 
 test('iPhone, Safari\'de (ana ekranda değil): açıklama gösterilir, izin sorulmaz', async ({ browser }) => {
@@ -149,7 +161,7 @@ test('iPhone, Safari\'de (ana ekranda değil): açıklama gösterilir, izin soru
   await page.locator('.vakitler li[data-key="Maghrib"] .v-zil').click();    // zil → bildirim sayfasındaki açıklamaya gider
   await expect(page).toHaveURL(/#bildirimler$/);
   await expect(page.locator('#b-mesaj')).toContainText('Op de iPhone werken meldingen alleen als de app op het beginscherm staat');
-  await expect(page.getByRole('switch', { name: 'Meldingen voor gebedstijden' })).toHaveAttribute('aria-checked', 'false');
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'false');
   await context.close();
 });
 
@@ -182,8 +194,8 @@ test('ziller varken vakit satırlarında yazılar üst üste binmez, kısalmaz (
 test('deneme bildirimi düğmesi yok (kullanıcı isteği, 20-11-2026)', async ({ page }) => {
   await bildirimKur(page, { zaman: ZAMAN });
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler' });
-  await ana(page).click();
-  await expect(ana(page)).toHaveAttribute('aria-checked', 'true');
+  await giris(page, 'Maghrib').click();
+  await expect(giris(page, 'Maghrib')).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Testmelding sturen' })).toHaveCount(0);
 });
 
@@ -192,6 +204,7 @@ test('eski kayıtlar: "vakit girince" veya "önce" kapalıysa o bölümde hiçbi
   await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#bildirimler', depo: { 'nzm.bildirim': JSON.stringify({ aan: false, once: 0, giris: false, vakitler: ['Maghrib'], onceVakitler: ['Isha'] }) } });
   expect(await acik(page, '#b-giris-liste')).toEqual([]);
   expect(await acik(page, '#b-once-liste')).toEqual([]);
+  await page.evaluate(() => { location.hash = '#hatirlatma'; });
   await once(page, 'Isha').click();
   await expect(onceDk(page, 'Isha')).toHaveValue('15');                    // eski "kapalı" (0) yerine 15 dk
 });

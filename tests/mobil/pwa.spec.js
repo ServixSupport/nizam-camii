@@ -38,11 +38,11 @@ test.describe('manifest ve ikonlar', () => {
       await page.locator('meta[name="apple-mobile-web-app-title"]').getAttribute('content')];
     await mobilAc(page, { zaman: ZAMAN, adres: '/mobil/#ayarlar' });
     expect(await ad()).toEqual(['Süleymaniye Moskee', '/mobil/manifest-nl.webmanifest', 'Süleymaniye Moskee']);
-    await page.getByRole('button', { name: 'Türkçe' }).click();
+    await page.locator('#dil-secim').selectOption('tr');
     expect(await ad()).toEqual(['Süleymaniye Camii', '/mobil/manifest-tr.webmanifest', 'Süleymaniye Camii']);
     await page.reload();                                                       // kayıtlı dil: ilk boyamadan önce
     expect(await ad()).toEqual(['Süleymaniye Camii', '/mobil/manifest-tr.webmanifest', 'Süleymaniye Camii']);
-    await page.getByRole('button', { name: 'English' }).click();
+    await page.locator('#dil-secim').selectOption('en');
     expect((await ad())[0]).toBe('Süleymaniye Mosque');
   });
 

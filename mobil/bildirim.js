@@ -3,6 +3,8 @@
 // - Sunucu hazır değilse (/api/bildirim/anahtar → aktif: false) ayar bölümü ve ziller hiç görünmez.
 // - Ayarlar cihazda (nzm.bildirim). Bildirimler açıksa aynısı sunucuda (/api/bildirim/abone).
 // - Kapatınca abonelik sunucudan da silinir.
+// - 12-12-2026 (kullanıcı isteği): genel aç/kapa yok. Namaz vakti bildirimleri (#bildirimler) ve vakitten önce bildirimleri
+//   (#hatirlatma) ayrı sayfalarda; ilk vakit açılınca izin istenir ve bildirimler açılır ("aan"), son vakit kapanınca kapanır.
 // - Mağaza uygulamasında (yerel) sunucu ve Web Push yok: bildirimleri telefon kendisi kurar (yerel-plan.js),
 //   ayar değişince app.js planı telefona yeniden gönderir (planDegisti).
 import { VAKITLER } from './zaman.js';
@@ -229,12 +231,14 @@ export function bildirimler({ L, dil, bildir, kuruluMu, iosMu, yerel = null, pla
     const ekle = (l) => VAKITLER.filter((k) => k === key || l.includes(k));
     if (ayar.aan) {
       const vardi = seciliMi(key);
-      if (vardi) ayarla({ vakitler: ayar.vakitler.filter((k) => k !== key), onceVakitler: ayar.onceVakitler.filter((k) => k !== key) });
-      else ayarla({ vakitler: ekle(ayar.vakitler), onceVakitler: ekle(ayar.onceVakitler) });
+      const parca = vardi ? { vakitler: ayar.vakitler.filter((k) => k !== key), onceVakitler: ayar.onceVakitler.filter((k) => k !== key) }
+        : { vakitler: ekle(ayar.vakitler), onceVakitler: ekle(ayar.onceVakitler) };
+      if (!parca.vakitler.length && !parca.onceVakitler.length) { yaz(parca); kapat(); return; }   // son vakit: bildirimler kapanır
+      ayarla(parca);
       bildir((vardi ? t.zilKapali : t.zilAcik)(t.names[key]));
       return;
     }
-    yaz({ vakitler: ekle(ayar.vakitler), onceVakitler: ekle(ayar.onceVakitler) });
+    yaz({ vakitler: [key], onceVakitler: [key] });
     if (destek() !== 'tamam') {
       mesaj = destek() === 'ios' ? 'notifIos' : 'notifUnsupported';
       location.hash = '#bildirimler';
@@ -306,7 +310,6 @@ export function bildirimler({ L, dil, bildir, kuruluMu, iosMu, yerel = null, pla
   function kur() {
     if (kuruldu) return;
     kuruldu = true;
-    $('#b-ana').addEventListener('click', () => (ayar.aan ? kapat() : ac()));
     // her vakit kendi satırında: vakit girince (anahtar, ses) ve vakitten önce (anahtar, dakika)
     $('#b-giris-liste').replaceChildren(...VAKITLER.map((k) => satirKur('giris', k)));
     $('#b-once-liste').replaceChildren(...VAKITLER.map((k) => satirKur('once', k)));
@@ -321,8 +324,18 @@ export function bildirimler({ L, dil, bildir, kuruluMu, iosMu, yerel = null, pla
       + '<button type="button" class="anahtar" role="switch" aria-checked="false"><span aria-hidden="true"></span></button></div>';
     const alan = tur === 'giris' ? 'vakitler' : 'onceVakitler';
     satir.querySelector('.anahtar').addEventListener('click', () => {
+      if (mesgul) return;
       if (sesSecimi && tur === 'giris' && sesAcik === k) sesListesi(null);
-      ayarla({ [alan]: cevir(ayar[alan], k) });
+      if (!ayar.aan) {
+        // ilk vakit: sadece o açılır (eski/varsayılan seçimler değil), izin istenir
+        yaz({ vakitler: tur === 'giris' ? [k] : [], onceVakitler: tur === 'once' ? [k] : [] });
+        ac();
+        return;
+      }
+      const yeni = cevir(ayar[alan], k);
+      const diger = alan === 'vakitler' ? 'onceVakitler' : 'vakitler';
+      if (!yeni.length && !ayar[diger].length) { yaz({ [alan]: yeni }); kapat(); return; }   // son vakit de kapandı
+      ayarla({ [alan]: yeni });
     });
     const is = satir.querySelector('.b-vsatir-is');
     if (tur === 'once') {
@@ -364,7 +377,7 @@ export function bildirimler({ L, dil, bildir, kuruluMu, iosMu, yerel = null, pla
   function satirCiz(satir) {
     const t = L();
     const k = satir.dataset.key, tur = satir.dataset.tur;
-    const on = (tur === 'giris' ? ayar.vakitler : ayar.onceVakitler).includes(k);
+    const on = ayar.aan && (tur === 'giris' ? ayar.vakitler : ayar.onceVakitler).includes(k);
     satir.querySelector('.b-vsatir-ad').textContent = t.names[k];
     const anahtar = satir.querySelector('.anahtar');
     anahtar.setAttribute('aria-checked', String(on));
@@ -418,29 +431,30 @@ export function bildirimler({ L, dil, bildir, kuruluMu, iosMu, yerel = null, pla
     const bolum = $('#bildirim-ayar');
     zilleriCiz();
     if (!bolum) return;
-    $('#b-git').hidden = !sunucu.aktif;            // başlık kalır: grubun altında kerahat süresi var (24-11-2026)
-    // ayrı sayfa (#bildirimler): sunucu yoksa içerik yok
-    for (const e of document.querySelectorAll('#s-bildirimler > .b-kart, #s-bildirimler > .b-secenekler')) e.hidden = !sunucu.aktif;
+    // sunucu yoksa (tarayıcı, bildirimler kurulmamış) grup ve sayfaların içeriği gizli
+    bolum.hidden = !sunucu.aktif;
+    $('#b-once-ayar').hidden = !sunucu.aktif;
+    for (const e of document.querySelectorAll('#s-bildirimler .b-icerik, #s-hatirlatma .b-icerik')) e.hidden = !sunucu.aktif;
     if (!sunucu.aktif) return;
     kur();
     const t = L();
-    const sayi = VAKITLER.filter(seciliMi).length;
-    $('#b-git-alt').textContent = ayar.aan ? `${t.notifAcik} · ${t.vakitSay(sayi)}` : t.notifOff;
-    const ana = $('#b-ana');
-    ana.setAttribute('aria-checked', String(ayar.aan));
-    ana.setAttribute('aria-busy', String(mesgul));
-    $('#b-secenekler').classList.toggle('soluk', !ayar.aan);
+    // Ayarlar'daki satırlar: "Açık · 5 vakit" / "Kapalı" (her sayfa kendi listesi)
+    const alt = (n) => (ayar.aan && n ? `${t.notifAcik} · ${t.vakitSay(n)}` : t.notifOff);
+    $('#b-git-alt').textContent = alt(ayar.vakitler.length);
+    $('#b-once-git-alt').textContent = alt(ayar.onceVakitler.length);
+    for (const l of ['#b-giris-liste', '#b-once-liste']) $(l).setAttribute('aria-busy', String(mesgul));
     for (const satir of $('#b-giris-liste').children) satirCiz(satir);
     for (const satir of $('#b-once-liste').children) satirCiz(satir);
     sesCiz();
     // ses açıklaması sadece ses seçilebilen yerde (Android mağaza uygulaması)
     const ip = document.querySelector('#b-giris-ad .ipucu');
     if (ip) ip.hidden = !sesSecimi;
-    const m = $('#b-mesaj');
     const yazi = mesgul ? t.notifBusy : mesaj ? t[mesaj] : '';
-    m.hidden = !yazi;
-    m.classList.toggle('bilgi', mesgul);
-    m.textContent = yazi;
+    for (const m of [$('#b-mesaj'), $('#b-mesaj-once')]) {
+      m.hidden = !yazi;
+      m.classList.toggle('bilgi', mesgul);
+      m.textContent = yazi;
+    }
   }
 
   function zilleriCiz() {

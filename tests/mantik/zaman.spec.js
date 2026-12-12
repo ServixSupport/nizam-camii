@@ -65,6 +65,10 @@ test.describe('vakit kuralları (TV ile aynı)', () => {
   test('hicri tarih: Diyanet "hijri" alanı + HICRI_AY', () => {
     expect(hicriYazi(gun('28.10.2026').hicri)).toBe('17 Jumada al-Awwal 1448');
     expect(hicriYazi(gun('23.11.2026').hicri)).toBe('14 Jumada al-Thani 1448');
+    // Türkçe seçiliyken Türkçe ay adı (kullanıcı isteği, 12-12-2026)
+    expect(hicriYazi(gun('23.11.2026').hicri, 'tr')).toBe('14 Cemaziyelahir 1448');
+    expect(hicriYazi({ gun: 3, ay: 7, yil: 1448 }, 'tr')).toBe('3 Recep 1448');
+    expect(hicriYazi({ gun: 3, ay: 7, yil: 1448 }, 'en')).toBe('3 Rajab 1448');
   });
 
   test('geri sayım H:MM:SS', () => {

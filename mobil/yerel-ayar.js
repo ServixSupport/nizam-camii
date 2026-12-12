@@ -7,6 +7,9 @@ import { SESSIZ_DK, SESSIZ_VARSAYILAN, SESSIZ_DK_VARSAYILAN } from './yerel-plan
 const DEPO_SAYAC = 'nzm.sayac';            // 'acik' | 'kapali' (ilk açılışta açık)
 const DEPO_SORULDU = 'nzm.sayacSoruldu';   // bildirim izni ilk açılışta bir kez sorulur
 const DEPO_SESSIZ = 'nzm.sessiz';
+const DEPO_TITRESIM = 'nzm.titresim';      // 'acik' | 'kapali': vakit bildirimlerinde titreşim (Android; 12-12-2026)
+const DEPO_PANEL = 'nzm.panelRenk';        // bildirim çubuğunun rengi: 'beyaz' | 'siyah' | 'saydam' (Android; 12-12-2026)
+export const PANEL_RENKLERI = ['beyaz', 'siyah', 'saydam'];
 
 const TIK = '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 
@@ -41,6 +44,8 @@ export function yerelAyarlar({ L, cami, platform, planDegisti, bildirimAcik }) {
   const android = platform === 'android';
   let sayac = android && oku(DEPO_SAYAC) !== 'kapali';
   let sessiz = sessizOku();
+  let titresimAcik = oku(DEPO_TITRESIM) !== 'kapali';
+  let panelRenk = PANEL_RENKLERI.includes(oku(DEPO_PANEL)) ? oku(DEPO_PANEL) : 'saydam';
   // telefona sorulana kadar iyimser: ilk çizimde gereksiz uyarı çıkmasın
   let izin = { bildirim: 'prompt', tamAlarm: true, sessiz: true };
   let sayacMesaj = '';
@@ -102,6 +107,12 @@ export function yerelAyarlar({ L, cami, platform, planDegisti, bildirimAcik }) {
     $('#sessiz-anahtar').addEventListener('click', () => sessizYaz({ aan: !sessiz.aan }));
     $('#sessiz-izin').addEventListener('click', () => cami.sessizIzniAc().catch(() => {}));
     $('#tam-alarm-dugme').addEventListener('click', () => cami.tamAlarmIzniAc().catch(() => {}));
+    $('#titresim-anahtar').addEventListener('click', () => {
+      titresimAcik = !titresimAcik;
+      yaz(DEPO_TITRESIM, titresimAcik ? 'acik' : 'kapali');
+      ciz(); planDegisti();
+    });
+    secenekler($('#panel-renk'), PANEL_RENKLERI, (r) => { panelRenk = r; yaz(DEPO_PANEL, r); ciz(); planDegisti(); });
     secenekler($('#sessiz-mod'), ['sessiz', 'titresim'], (m) => sessizYaz({ mod: m }));
     // her namaz kendi satırında: açık/kapalı (dokununca) ve ne kadar süre (açılır seçim)
     $('#sessiz-vakitler').replaceChildren(...NAMAZ.map((k) => {
@@ -130,12 +141,20 @@ export function yerelAyarlar({ L, cami, platform, planDegisti, bildirimAcik }) {
     gizlilik.hidden = false;
     $('#sayac-ayar').hidden = !android;
     $('#sessiz-ayar').hidden = !android;
+    $('#titresim-ayar').hidden = !android;
     $('#sessiz-kart').hidden = !android;                         // ayrı sayfa (#sessiz, 20-11-2026)
     if (!android) { $('#tam-alarm').hidden = true; return; }
     kur();
 
     const s = $('#sayac-anahtar');
     s.setAttribute('aria-checked', String(sayacEtkin()));
+    $('#titresim-anahtar').setAttribute('aria-checked', String(titresimAcik));
+    // bildirim çubuğunun rengi (kullanıcının örneği: beyaz / siyah / şeffaf), sadece çubuk açıkken
+    $('#panel-renk-satir').hidden = !sayacEtkin();
+    for (const b of $('#panel-renk').children) {
+      b.textContent = t.panelRenk[b.dataset.deger];
+      b.setAttribute('aria-pressed', String(b.dataset.deger === panelRenk));
+    }
     const sm = $('#sayac-mesaj');
     sm.hidden = !sayacMesaj;
     sm.textContent = sayacMesaj ? t[sayacMesaj] : '';
@@ -183,6 +202,6 @@ export function yerelAyarlar({ L, cami, platform, planDegisti, bildirimAcik }) {
   return {
     hazirla, ciz, izinYenile,
     /** plana giden ayarlar */
-    ayar: () => ({ sayac: sayacEtkin(), sessiz: { ...sessiz } }),
+    ayar: () => ({ sayac: sayacEtkin(), sessiz: { ...sessiz }, titresim: titresimAcik, panelRenk }),
   };
 }

@@ -173,7 +173,13 @@ final class Planlayici {
         if (Build.VERSION.SDK_INT < 26) return;
         JSONObject ad = plan == null ? null : plan.optJSONObject("kanallar");
         NotificationManager nm = c.getSystemService(NotificationManager.class);
-        NotificationChannel vakit = new NotificationChannel(KANAL_VAKIT, adi(ad, "vakit", c.getString(R.string.kanal_vakit)), NotificationManager.IMPORTANCE_HIGH);
+        // vakit bildirimleri: titreşim ayarı kanalın kendisinde (kullanıcı isteği, 12-12-2026); kullanılmayan ekin kanalları silinir
+        String ek = PlanMantigi.titresimEki(plan), eskiEk = "_t".equals(ek) ? "_n" : "_t";
+        boolean titret = "_t".equals(ek);
+        NotificationChannel vakit = new NotificationChannel(KANAL_VAKIT + ek, adi(ad, "vakit", c.getString(R.string.kanal_vakit)), NotificationManager.IMPORTANCE_HIGH);
+        vakit.enableVibration(titret);
+        nm.deleteNotificationChannel(KANAL_VAKIT);                // 12-12-2026'dan önceki kanal (eksiz)
+        nm.deleteNotificationChannel(KANAL_VAKIT + eskiEk);
         // normal önem (sessiz bildirimlerin simgesi üst çubukta gizlenebiliyor) ama ses ve titreşim yok
         NotificationChannel sayac = new NotificationChannel(KANAL_SAYAC, adi(ad, "sayac", c.getString(R.string.kanal_sayac)), NotificationManager.IMPORTANCE_DEFAULT);
         sayac.setShowBadge(false);
@@ -199,7 +205,10 @@ final class Planlayici {
         nm.deleteNotificationChannel("vakit_ezan_uzun");
         String vakitAdi = vakit.getName().toString();
         for (int n = 1; sesVar(c, "ezan-" + n); n++) {
-            nm.createNotificationChannel(ezanKanali(c, n, vakitAdi + " (Ezan " + n + ")"));
+            String k = PlanMantigi.kanal("ezan-" + n);
+            nm.deleteNotificationChannel(k);
+            nm.deleteNotificationChannel(k + eskiEk);
+            nm.createNotificationChannel(ezanKanali(c, n, vakitAdi + " (Ezan " + n + ")", ek));
         }
     }
 
@@ -208,10 +217,10 @@ final class Planlayici {
         return c.getResources().getIdentifier(ses.replace('-', '_'), "raw", c.getPackageName()) != 0;
     }
 
-    /** Sesin kanalı; kayıt uygulamada yoksa telefonun sesi (olmayan kanala gönderilen bildirim hiç görünmez). */
-    private static String kanalIcin(Context c, String ses) {
+    /** Sesin kanalı (titreşim ekiyle); kayıt uygulamada yoksa telefonun sesi (olmayan kanala gönderilen bildirim hiç görünmez). */
+    private static String kanalIcin(Context c, JSONObject plan, String ses) {
         String k = PlanMantigi.kanal(ses);
-        return k.equals(KANAL_VAKIT) || sesVar(c, ses) ? k : KANAL_VAKIT;
+        return (k.equals(KANAL_VAKIT) || sesVar(c, ses) ? k : KANAL_VAKIT) + PlanMantigi.titresimEki(plan);
     }
 
     /** "ezan-N" kaydının adresi; uygulamada yoksa null. */
@@ -219,14 +228,14 @@ final class Planlayici {
         return sesVar(c, ses) ? Uri.parse("android.resource://" + c.getPackageName() + "/raw/" + ses.replace('-', '_')) : null;
     }
 
-    private static NotificationChannel ezanKanali(Context c, int n, String ad) {
-        NotificationChannel k = new NotificationChannel(PlanMantigi.kanal("ezan-" + n), ad, NotificationManager.IMPORTANCE_HIGH);
+    private static NotificationChannel ezanKanali(Context c, int n, String ad, String ek) {
+        NotificationChannel k = new NotificationChannel(PlanMantigi.kanal("ezan-" + n) + ek, ad, NotificationManager.IMPORTANCE_HIGH);
         Uri ses = ezanAdresi(c, "ezan-" + n);
         k.setSound(ses, new AudioAttributes.Builder()
             .setUsage(AudioAttributes.USAGE_NOTIFICATION)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build());
-        k.enableVibration(true);
+        k.enableVibration("_t".equals(ek));
         return k;
     }
 
@@ -265,8 +274,9 @@ final class Planlayici {
     @SuppressWarnings("MissingPermission")
     static void bildirimGoster(Context c, String etiket, String baslik, String govde, String ses) {
         if (!bildirimIzni(c)) return;
-        kanallar(c, planOku(depo(c)));
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, kanalIcin(c, ses))
+        JSONObject plan = planOku(depo(c));
+        kanallar(c, plan);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, kanalIcin(c, plan, ses))
             .setSmallIcon(R.drawable.ic_stat_cami)
             .setColor(ContextCompat.getColor(c, R.color.cami_lacivert))
             .setContentTitle(baslik)
@@ -318,7 +328,7 @@ final class Planlayici {
         // vakte 30 dk kala: üst çubuktaki cami simgesinin içinde kalan dakika; diğer zamanlar üst çubukta simge yok
         int dk = PlanMantigi.simgeDakikasi(an, simdi);
         // sesli uyarı vakit bildiriminin sesiyle (ezan seçildiyse ezan); sonraki sessiz yenileme sesi durdurur
-        String kanal = PlanMantigi.panelKanali(sesli, sesli ? kanalIcin(c, u.optString("ses")) : null, dk);
+        String kanal = PlanMantigi.panelKanali(sesli, sesli ? kanalIcin(c, plan, u.optString("ses")) : null, dk);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, kanal)
             .setColor(ContextCompat.getColor(c, R.color.cami_yesil))
             .setStyle(new NotificationCompat.DecoratedCustomViewStyle())
@@ -359,7 +369,24 @@ final class Planlayici {
         rv.setChronometer(R.id.kalan_sayac, SystemClock.elapsedRealtime() + (an - System.currentTimeMillis()), null, true);
         if (Build.VERSION.SDK_INT >= 24) rv.setChronometerCountDown(R.id.kalan_sayac, true);
         JSONArray liste = gun == null ? null : gun.optJSONArray("vakitler");
-        int vurgu = ContextCompat.getColor(c, R.color.cami_kirmizi);
+        // renk (kullanıcının örneği, 12-12-2026): beyaz veya siyah zemin; şeffaf = sistemin bildirim rengi (eskisi gibi)
+        String renk = plan.optString("panelRenk", "saydam");
+        boolean beyaz = "beyaz".equals(renk), siyah = "siyah".equals(renk);
+        int vurgu = ContextCompat.getColor(c, siyah ? R.color.cami_kirmizi_acik : R.color.cami_kirmizi);
+        if (beyaz || siyah) {
+            int yazi = beyaz ? 0xFF1A1A1A : 0xFFFFFFFF, ikinci = beyaz ? 0xFF5F6368 : 0xFFBDC1C6;
+            rv.setInt(R.id.tablo_kok, "setBackgroundResource", beyaz ? R.drawable.bildirim_zemin_beyaz : R.drawable.bildirim_zemin_siyah);
+            int p = Math.round(10 * c.getResources().getDisplayMetrics().density);
+            rv.setViewPadding(R.id.tablo_kok, p, p, p, p);
+            rv.setTextColor(R.id.ust_sol, ikinci);
+            rv.setTextColor(R.id.kalan_etiket, yazi);
+            rv.setTextColor(R.id.kalan_sayac, yazi);
+            rv.setInt(R.id.cizgi, "setColorFilter", yazi);
+            for (int i = 0; i < SAAT.length; i++) {
+                rv.setTextColor(SAAT[i], yazi);
+                rv.setTextColor(AD[i], ikinci);
+            }
+        }
         for (int i = 0; i < SAAT.length; i++) {
             JSONObject x = liste == null ? null : liste.optJSONObject(i);
             boolean sirada = x != null && x.optLong("an") == an;

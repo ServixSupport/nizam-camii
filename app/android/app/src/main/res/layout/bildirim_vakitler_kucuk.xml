@@ -5,6 +5,7 @@
      Yükseklikler sabit, yazı sığmazsa küçülür (autoSize): büyük yazı tipli telefonlarda saatler birbirine yapışmaz.
      Renkler sistemin bildirim temasından: açık/koyu uyumlu. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/tablo_kok"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical">

@@ -143,19 +143,21 @@ test.describe('veri', () => {
 });
 
 test.describe('ayarlar', () => {
-  test('dil değişir ve cihazda saklanır', async ({ page }) => {
+  test('dil açılır listeden değişir (12-12-2026) ve cihazda saklanır', async ({ page }) => {
     await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar' });
     await expect(page.locator('#s-ayarlar h1')).toHaveText('Instellingen');
-    await expect(page.locator('#dil-secim button[aria-pressed="true"]')).toHaveText('Nederlands');
-    await page.getByRole('button', { name: 'Türkçe' }).click();
+    const dil = page.getByRole('combobox', { name: 'Taal' });
+    await expect(dil).toHaveValue('nl');
+    await expect(dil.locator('option')).toHaveText(['Türkçe', 'Nederlands', 'English']);
+    await dil.selectOption('tr');
     await expect(page.locator('html')).toHaveAttribute('lang', 'tr');
     await expect(page.locator('#s-ayarlar h1')).toHaveText('Ayarlar');
-    await expect(page.locator('#dil-secim button[aria-pressed="true"]')).toHaveText('Türkçe');
+    await expect(page.getByRole('combobox', { name: 'Dil' })).toHaveValue('tr');
     expect(await page.evaluate(() => localStorage.getItem('nzm.dil'))).toBe('tr');
-    await page.getByRole('button', { name: 'English' }).click();
+    await page.locator('#dil-secim').selectOption('en');
     await expect(page.locator('.menu-oge span')).toHaveText(['Home', 'Activities', 'Programs', 'Settings']);
 
-    await page.getByRole('button', { name: 'Türkçe' }).click();
+    await page.locator('#dil-secim').selectOption('tr');
     await page.goto('/mobil/#ana');
     await expect(page.locator('.vakitler li')).toHaveCount(7);
     await ileri(page, 1000);
@@ -270,13 +272,13 @@ test('belge içerikten uzun ölçülse de ana ekran kaymaz; yenileyince de', asy
   await kontrol('yenileyince');
 });
 
-test('Android ve iPhone: kök ve gövde aynı zemin, sayfa zemini ekranı kaplar (dört tema; 20-11-2026)', async ({ browser }) => {
+test('Android ve iPhone: kök ve gövde aynı zemin, sayfa zemini ekranı kaplar (üç tema; 12-12-2026)', async ({ browser }) => {
   for (const cihaz of ['Pixel 7', 'iPhone 13']) {
     const context = await browser.newContext({ ...devices[cihaz] });
     const page = await context.newPage();
     await mockla(page);
     await page.goto('/mobil/');
-    for (const stil of ['cini', 'gok', 'liste', 'zumrut']) {
+    for (const stil of ['cini', 'gok', 'zumrut']) {
       await page.evaluate((s) => localStorage.setItem('nzm.stil', s), stil);
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-stil', stil);
@@ -336,10 +338,10 @@ test('aynı anda TV ekranı hutbeyi gösterir; telefon "/" açınca uygulamaya g
 // ---------------- Renk temaları kaldırıldı (kullanıcı isteği, 06-11-2026): sadece lacivert, gündüz ve gece ----------------
 test.describe('tema renkleri', () => {
   test('renk seçimi yok; eski renk seçimi etkisiz; tarayıcı çubuğu temanın üst rengini alır', async ({ page }) => {
-    await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.stil': 'liste', 'nzm.renk': 'bordo' } });
+    await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.stil': 'zumrut', 'nzm.renk': 'bordo' } });
     await expect(page.locator('#renk-secim')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.hasAttribute('data-renk'))).toBe(false);   // eski seçim etkisiz
-    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#1F4D2B');
+    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#000000');      // Tema 3: koyu (12-12-2026)
   });
 
   test('temalarda yazılar okunaklı (WCAG kontrastı)', async ({ page }) => {
@@ -350,15 +352,13 @@ test.describe('tema renkleri', () => {
       const kon = (a, b) => { const [x, y] = [lum(rgb(a)), lum(rgb(b))].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
       const kok = document.documentElement;
       const sorunlar = [];
-      for (const stil of [null, 'gok', 'liste', 'zumrut']) for (const tema of ['gunduz']) {
+      for (const stil of [null, 'gok', 'zumrut']) for (const tema of ['gunduz']) {
         if (stil) kok.dataset.stil = stil; else kok.removeAttribute('data-stil');
         kok.dataset.tema = tema;
         const v = (n) => getComputedStyle(kok).getPropertyValue(n).trim();
         // [yazı, zemin, en az]: ana yazı 7, küçük yazılar 4.5 (lacivert kartların üstündeki sabit renkler dahil)
         for (const [a, b, enAz] of [['--ink', '--ground', 7], ['--soft', '--ground', 4.5], ['--soft', '--card', 4.5], ['--cobalt', '--ground', 4.5],
-          ['--coral', '--ground', 4.5], ['--turq', '--ground', 4.5], ['--past', '--ground', 4.5], ['#F6F1E7', '--navy', 7], ['#D4DBEA', '--navy', 4.5], ['#E8C27A', '--navy', 4.5],
-          // Tema 1 (liste): bandın üstündeki beyaz yazılar ve saat (gündüz sarı, gece beyaz) bandın rengine göre (11-11-2026)
-          ...(stil === 'liste' ? [['#FFFFFF', '--bant', 4.5], [v('--saatRenk') || v('--kahramanAltin'), '--bant', 4.5], ['--coral', '--card', 4.5]] : [])]) {
+          ['--coral', '--ground', 4.5], ['--turq', '--ground', 4.5], ['--past', '--ground', 4.5], ['#F6F1E7', '--navy', 7], ['#D4DBEA', '--navy', 4.5], ['#E8C27A', '--navy', 4.5]]) {
           const k = kon(a.startsWith('--') ? v(a) : a, v(b));
           if (k < enAz) sorunlar.push(`${stil}-${tema}: ${a} / ${b} = ${k.toFixed(2)} (< ${enAz})`);
         }
@@ -369,15 +369,21 @@ test.describe('tema renkleri', () => {
   });
 });
 
-// ---------------- Tema 3 (data-stil="liste"; yeşil desenli; 20-11-2026'dan beri Tema 3, ters çevrilmiş: yeşil zemin, beyaz kutular) ----------------
-// Temalar (20-11-2026): Tema 1 = 'cini' (fotoğraflı, varsayılan), Tema 2 = 'gok' (güneş yayı), Tema 3 = 'liste', Tema 4 = 'zumrut' (koyu).
-test.describe('Tema 3 (liste)', () => {
-  test('Ayarlar: tema tam ekran canlı önizlemede kaydırılarak seçilir, saklanır, ilk boyamadan önce uygulanır (dört tema)', async ({ page }) => {
+// ---------------- Temalar (12-12-2026, kullanıcı isteği): yeşil desenli tema ('liste') kalktı ----------------
+// Tema 1 = 'cini' (fotoğraflı, varsayılan), Tema 2 = 'gok' (güneş yayı), Tema 3 = 'zumrut' (koyu, telefonların koyu mod renkleri).
+test.describe('Temalar', () => {
+  test('eski yeşil desenli tema seçiliyse Tema 1 açılır', async ({ page }) => {
     await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.stil': 'liste' } });
+    await expect(page.locator('html')).toHaveAttribute('data-stil', 'cini');
+    await expect(page.getByRole('button', { name: /^Ontwerp/ })).toContainText('Thema 1');
+  });
+
+  test('Ayarlar: tema tam ekran canlı önizlemede kaydırılarak seçilir, saklanır, ilk boyamadan önce uygulanır (üç tema)', async ({ page }) => {
+    await mobilAc(page, { zaman: an('16:00:00.500'), adres: '/mobil/#ayarlar', depo: { 'nzm.stil': 'zumrut' } });
     const satir = page.getByRole('button', { name: /^Ontwerp/ });
     await expect(satir).toContainText('Thema 3');
-    await expect(page.locator('html')).toHaveAttribute('data-stil', 'liste');
-    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#1F4D2B');
+    await expect(page.locator('html')).toHaveAttribute('data-stil', 'zumrut');
+    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#000000');
 
     await satir.click();
     const on = page.locator('#tema-on');
@@ -386,11 +392,12 @@ test.describe('Tema 3 (liste)', () => {
     await expect(page.locator('#to-sec')).toHaveText('Gekozen');
     await expect(page.locator('#to-sec')).toBeDisabled();
 
-    // tam ekran ve canlı: her tema uygulamanın kendisi (menü çubuğu dahil), sırayla Tema 1 … 4; sayaç işler
-    await expect(on.locator('iframe')).toHaveCount(4);
+    // tam ekran ve canlı: her tema uygulamanın kendisi (menü çubuğu dahil), sırayla Tema 1 … 3; sayaç işler
+    await expect(on.locator('iframe')).toHaveCount(3);
+    await expect(page.getByRole('button', { name: 'Volgend thema' })).toBeDisabled();
     const boyut = await on.locator('iframe').nth(2).boundingBox();             // seçili tema (Tema 3) ekranda
     expect(boyut).toMatchObject({ x: 0, y: 0, width: page.viewportSize().width, height: page.viewportSize().height - 58 });
-    for (const [i, stil] of ['cini', 'gok', 'liste', 'zumrut'].entries()) {
+    for (const [i, stil] of ['cini', 'gok', 'zumrut'].entries()) {
       const f = page.frameLocator(`#to-serit iframe >> nth=${i}`);
       await expect(f.locator('.vakitler li:not([hidden])')).toHaveCount(7);
       await expect(f.locator('html')).toHaveAttribute('data-stil', stil);
@@ -401,15 +408,15 @@ test.describe('Tema 3 (liste)', () => {
     await expect(t2.locator('.sayac')).not.toHaveText(sayac);
 
     // kaydırınca sıradaki tema; kapatınca hiçbir şey değişmez
-    await page.locator('#to-serit').evaluate((el) => el.scrollTo({ left: el.clientWidth * 3, behavior: 'auto' }));
-    await expect(page.locator('#to-ad')).toHaveText('Thema 4');
+    await page.locator('#to-serit').evaluate((el) => el.scrollTo({ left: 0, behavior: 'auto' }));
+    await expect(page.locator('#to-ad')).toHaveText('Thema 1');
     await expect(page.locator('#to-sec')).toHaveText('Kies dit thema');
-    await expect(page.getByRole('button', { name: 'Volgend thema' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Vorig thema' })).toBeDisabled();
     await page.getByRole('button', { name: 'Sluiten' }).click();
     await expect(on).toBeHidden();
     await expect(page.locator('#to-serit iframe')).toHaveCount(0);
-    await expect(page.locator('html')).toHaveAttribute('data-stil', 'liste');
-    expect(await page.evaluate(() => localStorage.getItem('nzm.stil'))).toBe('liste');
+    await expect(page.locator('html')).toHaveAttribute('data-stil', 'zumrut');
+    expect(await page.evaluate(() => localStorage.getItem('nzm.stil'))).toBe('zumrut');
 
     // ok düğmesiyle de geçilir; "Kies" kaydeder
     await satir.click();
@@ -437,47 +444,8 @@ test.describe('Tema 3 (liste)', () => {
     expect(await page.evaluate(() => document.documentElement.dataset.stil)).toBe('cini');
   });
 
-  test('ana ekran (ters çevrilmiş, 20-11-2026): zemin yeşil ve desenli; üstte logo, ad, "Amsterdam"; beyaz kartta "Vaktin çıkmasına", kalan süre, kerahat; altında oklu tarih ve beyaz kutularda 7 vakit', async ({ page }) => {
-    await mobilAc(page, { zaman: an('16:00:00.500'), depo: { 'nzm.stil': 'liste', 'nzm.dil': 'tr' } });
-    for (const s of ['.kemer-svg', '.tarih-satir', '.sira', '.sira-ar', '.kalan-kisa', '.kalan-etiket']) await expect(page.locator(s)).toBeHidden();
-    await expect(page.locator('.ust-alt')).toHaveText('Amsterdam');
-    await expect(page.locator('.sira-etiket')).toHaveText('Vaktin çıkmasına');
-    await expect(page.locator('.sayac')).toHaveText('1:26:59');                            // İkindi vakti Akşam'da çıkar
-    await expect(page.locator('.kh-cumle')).toHaveText('Kerahat vaktine 0:41:59 kaldı');
-    await expect(page.locator('#gun-miladi')).toHaveText('Çarşamba 28 Ekim 2026');
-    await expect(page.locator('#gun-hicri')).toHaveText('17 Jumada al-Awwal 1448');
-    const zemin = await page.locator('.sekme-ana').evaluate((e) => { const c = getComputedStyle(e, '::before'); return { renk: c.backgroundColor, bg: c.backgroundImage }; });
-    expect(zemin.renk).toBe('rgb(31, 77, 43)');
-    expect(zemin.bg).toContain('data:image/svg+xml');
-    expect(await page.locator('meta[name="theme-color"]').getAttribute('content')).toBe('#1F4D2B');
-    await expect(page.locator('.kemer-ic')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(page.locator('.vakit[data-key="Imsak"]')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-    await expect(page.locator('.vakit.siradaki')).toHaveAttribute('data-key', 'Maghrib');
-    await expect(page.locator('.vakit.siradaki .v-ad')).toHaveCSS('color', 'rgb(255, 255, 255)');
-    expect(await page.locator('.sayac').evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"?Oswald/);
-    const k = (s) => page.locator(s).boundingBox();
-    const [logo, kart, tarih, ilk, son, menu] = await Promise.all(['.ust img', '.kemer-ic', '.gun-gez', '.vakit[data-key="Imsak"]', '.vakit[data-key="Isha"]', '.menu'].map(k));
-    expect(logo.width).toBe(34);
-    for (const [a, b] of [[logo, kart], [kart, tarih], [tarih, ilk], [son, menu]]) expect(a.y + a.height).toBeLessThanOrEqual(b.y + 1);
-    await page.waitForFunction(() => document.documentElement.classList.contains('kaydirma-yok'));
-    // oklarla başka gün; sayaç bugünün
-    await page.getByRole('button', { name: 'Sonraki gün' }).click();
-    await expect(page.locator('#gun-miladi')).toHaveText('Perşembe 29 Ekim 2026');
-    await expect(page.locator('.vakit.siradaki')).toHaveCount(0);
-    await page.clock.runFor(1000);
-    await expect(page.locator('.sayac')).toHaveText('1:26:58');
-  });
-
-  test('kısa telefon (360 × 640): 7 vakit kaydırmadan sığar', async ({ page }) => {
-    await page.setViewportSize({ width: 360, height: 640 });
-    await mobilAc(page, { zaman: an('16:00:00.500'), depo: { 'nzm.stil': 'liste', 'nzm.dil': 'nl', 'nzm.tema': 'gunduz' } });
-    await page.waitForFunction(() => document.documentElement.classList.contains('kaydirma-yok'));
-    const [isha, menu] = await Promise.all([page.locator('.vakit[data-key="Isha"]').boundingBox(), page.locator('.menu').boundingBox()]);
-    expect(isha.y + isha.height).toBeLessThanOrEqual(menu.y + 1);
-  });
-
   test('"Vaktin çıkmasına": sayaç vaktin bitişine; İmsak → Sabah namazı "Sabah namazına", Güneş → Öğle "Öğle namazına"; Tema 2 (güneş yayı) sıradaki vakte', async ({ page }) => {
-    const ac = (saat, dil = 'tr') => mobilAc(page, { zaman: an(saat), depo: { 'nzm.stil': 'liste', 'nzm.dil': dil } });
+    const ac = (saat, dil = 'tr') => mobilAc(page, { zaman: an(saat), depo: { 'nzm.stil': 'cini', 'nzm.dil': dil } });
     const etiket = page.locator('.sira-etiket'), sayac = page.locator('.sayac');
     // 28-10: İmsak 05:34, Sabah 06:21, Güneş 07:21, Öğle 12:29, İkindi 14:54, Akşam 17:27, Yatsı 19:02
     for (const [saat, yazi, kalan] of [
@@ -517,7 +485,7 @@ test.describe('Tema 3 (liste)', () => {
 
   test('kerahat: sadece İkindi vaktinde tek cümle (kerahate ya da bitişine kalan süre); güneş doğduktan sonra 45 dk “Kerahat vakti” (20-11-2026); Sabah vaktinde ve başka zaman yok; bütün temalarda', async ({ page }) => {
     test.slow();                                                               // çok sayfa açar; tam koşuda yük altında 30 sn yetmeyebilir
-    const ac = (saat) => mobilAc(page, { zaman: an(saat), depo: { 'nzm.stil': 'liste', 'nzm.dil': 'tr' } });
+    const ac = (saat) => mobilAc(page, { zaman: an(saat), depo: { 'nzm.stil': 'cini', 'nzm.dil': 'tr' } });
     const kh = page.locator('.kh-cumle');
     // 28-10: İmsak 05:34, Güneş 07:21, İkindi 14:54, Akşam 17:27 (kerahat 45 dk)
     // Sabah vaktinde yok (kullanıcı isteği, 08-11-2026); güneş doğduktan sonra 45 dk (07:21–08:06) "Kerahat vakti" (kullanıcı isteği, 20-11-2026)
@@ -542,7 +510,7 @@ test.describe('Tema 3 (liste)', () => {
     await expect(kh).toBeHidden();
     await ac('16:00:00.500');
     await expect(kh).toBeVisible();
-    for (const [stil, yer] of [['gok', '.kh-cumle'], ['cini', '.kh-cumle'], ['zumrut', '.t4-kerahat']]) {   // mobilAc depoyu oturumda bir kez yazar
+    for (const [stil, yer] of [['gok', '.kh-cumle'], ['zumrut', '.t4-kerahat']]) {   // mobilAc depoyu oturumda bir kez yazar
       await page.evaluate((x) => localStorage.setItem('nzm.stil', x), stil);
       await page.reload();
       await expect(page.locator('.vakit')).toHaveCount(7);
@@ -553,7 +521,7 @@ test.describe('Tema 3 (liste)', () => {
 
   test('her iki temada geçmiş vakitler soluk değil (sadece sıradaki farklı renkte)', async ({ page }) => {
     await mobilAc(page, { zaman: an('16:00:00.500'), depo: { 'nzm.dil': 'tr', 'nzm.tema': 'gunduz' } });
-    for (const stil of [null, 'liste']) {
+    for (const stil of [null, 'gok']) {
       if (stil) { await page.evaluate((x) => localStorage.setItem('nzm.stil', x), stil); await page.reload(); await expect(page.locator('html')).toHaveAttribute('data-stil', stil); }
       await expect(page.locator('.vakit.siradaki')).toHaveCount(1);
       const renk = (k, s) => page.locator(`.vakit[data-key="${k}"] ${s}`).evaluate((e) => getComputedStyle(e).color);
@@ -567,14 +535,14 @@ test.describe('Tema 3 (liste)', () => {
   test('şimdiki vakit: "ŞİMDİ" yazısı yerine solda çizgi; adlar hiç kısalmaz (kullanıcı isteği, 08-11-2026: "İ…")', async ({ page }) => {
     for (const [w, h] of [[390, 844], [360, 640]]) {
       await page.setViewportSize({ width: w, height: h });
-      await mobilAc(page, { zaman: an('06:08:00.500'), depo: { 'nzm.stil': 'liste', 'nzm.dil': 'tr', 'nzm.tema': 'gunduz' } });   // İmsak vakti
+      await mobilAc(page, { zaman: an('06:08:00.500'), depo: { 'nzm.stil': 'cini', 'nzm.dil': 'tr', 'nzm.tema': 'gunduz' } });   // İmsak vakti
       const imsak = page.locator('.vakit[data-key="Imsak"]');
       await expect(imsak).toHaveClass(/simdi/);
       // yazı ekran okuyucu için var ama görünmez (1 px)
       await expect(imsak.locator('.v-simdi')).toHaveText('ŞİMDİ');
       expect((await imsak.locator('.v-simdi').boundingBox()).width).toBeLessThanOrEqual(1);
       const cizgi = await imsak.evaluate((e) => { const c = getComputedStyle(e, '::after'); return { icerik: c.content, en: c.width, zemin: c.backgroundColor, sol: c.left }; });
-      expect(cizgi).toEqual({ icerik: '""', en: '4px', zemin: 'rgb(230, 196, 122)', sol: '0px' });   // yeşil zeminde altın (20-11-2026)
+      expect(cizgi).toEqual({ icerik: '""', en: '4px', zemin: 'rgb(209, 48, 39)', sol: '0px' });   // Tema 1: vurgu rengi (varsayılan kırmızı)
       expect(await page.locator('.vakit[data-key="Fajr"]').evaluate((e) => getComputedStyle(e, '::after').content)).toBe('none');
       // hiçbir ad kısalmaz (İmsak, Güneş … tam görünür)
       const kesik = await page.locator('.vakit .v-ad').evaluateAll((l) => l.filter((e) => e.scrollWidth > e.clientWidth + 0.5).map((e) => e.textContent));
@@ -661,16 +629,17 @@ test.describe('Tema 1 (cini)', () => {
     await expect(page.locator('.kh-cumle')).toHaveText('Afgeraden gebedstijd');
   });
 
-  test('kerahat süresi Ayarlar’da, Meldingen en geluid’in altında seçilir (15–45 dk, varsayılan 45; 23/24-11-2026); seçim saklanır', async ({ page }) => {
+  test('kerahat süresi Ayarlar’da, "Overige instellingen" altında seçilir (15–45 dk, varsayılan 45; 23-11/12-12-2026); seçim saklanır', async ({ page }) => {
     await ac(page, '16:00:00.500');
     await expect(page.locator('.kh-cumle')).toHaveText('Nog 0:41:59 tot de afgeraden gebedstijd');   // 45 dk: 16:42
     await page.locator('.menu-oge[data-sekme="ayarlar"]').click();
     await expect(page.locator('#s-ayarlar')).not.toContainText('GEBEDSTIJDEN');      // ayrı bölüm yok (24-11-2026)
-    // "Meldingen en geluid" grubunun en altında, açıklamasız (kullanıcı isteği, 24-11-2026)
+    // "Diğer ayarlar" grubunda, bildirimlerden sonra, açıklamasız (kullanıcı isteği, 12-12-2026)
+    await expect(page.locator('#diger-ayar h2')).toHaveText('OVERIGE INSTELLINGEN');
+    await expect(page.locator('#diger-ayar #kerahat-sure')).toBeVisible();
     const sira = await page.locator('#s-ayarlar > section.ayar').evaluateAll((l) => l.map((e) => e.id));
-    expect(sira.indexOf('kerahat-ayar')).toBe(sira.indexOf('widget-ayar') + 1);
-    expect(sira.indexOf('bildirim-ayar')).toBeLessThan(sira.indexOf('kerahat-ayar'));
-    await expect(page.locator('#kerahat-ayar .ipucu')).toHaveCount(0);
+    expect(sira.indexOf('bildirim-ayar')).toBeLessThan(sira.indexOf('diger-ayar'));
+    await expect(page.locator('#diger-ayar .ipucu')).toHaveCount(0);
     const sec = page.getByRole('combobox', { name: 'Afgeraden gebedstijd' });
     await expect(sec).toHaveValue('45');
     await expect(sec.locator('option')).toHaveText(['15 min', '20 min', '25 min', '30 min', '35 min', '40 min', '45 min']);
@@ -718,7 +687,7 @@ test.describe('Tema 1 (cini)', () => {
 
   test('oklu tarih bütün temalarda (20-11-2026)', async ({ page }) => {
     await ac(page, '16:00:00.500');
-    for (const stil of ['cini', 'gok', 'liste', 'zumrut']) {
+    for (const stil of ['cini', 'gok', 'zumrut']) {
       await page.evaluate((x) => localStorage.setItem('nzm.stil', x), stil);
       await page.reload();
       await expect(page.locator('html')).toHaveAttribute('data-stil', stil);
@@ -786,15 +755,15 @@ test.describe('Ayarlar: açıklamalar', () => {
     expect(notlar.map((x) => x.id)).toEqual(['ip-sayac', 'ip-widget', 'ip-ses', 'ip-sessiz']);   // sessize alma ayrı sayfada (20-11-2026)   // tema açıklaması kalktı (sabit temalar, 20-11-2026)   // ses: bildirim sayfasında (19-11-2026)
     for (const x of notlar) expect(x, x.id).toMatchObject({ kapali: true, dugme: true });
     await expect(page.locator('#s-ayarlar .ayar-not:visible')).toHaveText(['Gebedstijden: Diyanet']);
-    await page.getByRole('button', { name: 'Türkçe' }).click();
-    await expect(page.locator('.ipucu[aria-controls="ip-sayac"]')).toHaveAttribute('aria-label', 'Açıklama: Vakitler ve geri sayım');
+    await page.locator('#dil-secim').selectOption('tr');
+    await expect(page.locator('.ipucu[aria-controls="ip-sayac"]')).toHaveAttribute('aria-label', 'Açıklama: Bildirim çubuğu ve geri sayım');
   });
 });
 
 // Kısa telefonlar (360×640, iPhone SE 375×667; hata ayıklama 24-11-2026): ana ekran kaymaz, Yatsı menünün üstünde
 test.describe('kısa telefon', () => {
   for (const [w, h] of [[360, 640], [375, 667]]) {
-    for (const stil of [null, 'klasik', 'liste', 'zumrut']) {
+    for (const stil of [null, 'klasik', 'zumrut']) {
       test(`${w}×${h}, ${stil || 'Tema 1'}: Yatsı menünün üstünde, sayfa kaymaz`, async ({ page }) => {
         await page.setViewportSize({ width: w, height: h });
         await mobilAc(page, { zaman: '2026-10-28T16:00:00.500+01:00', depo: { 'nzm.dil': 'nl', 'nzm.stil': stil } });
